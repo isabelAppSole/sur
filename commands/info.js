@@ -53,6 +53,7 @@ const ALL_COMMANDS = {
         { name: '/mood',     usage: '/mood energia:opción',  desc: 'Paleta de colores según tu estado de ánimo.' },
         { name: '/imagen',   usage: '/imagen',               desc: 'Efectos y filtros de imagen.' },
         { name: '/ia',       usage: '/ia pregunta:texto (modo) (privado) (nuevo) (archivo)', desc: 'Chat con contexto, código, imágenes y Wikipedia.' },
+        { name: '/nexus', usage: '/nexus inicio', desc: 'Perfiles, privacidad, preferencias, voz, acciones y alertas de Soledad.' },
         { name: '/aqui', usage: '/aqui (canal) (accion) (modo)', desc: 'Administra el canal de conversación.' },
         { name: '/memoria', usage: '/memoria ensenar pregunta:texto respuesta:texto', desc: 'Enseña respuestas verificadas para este servidor.' },
     ],

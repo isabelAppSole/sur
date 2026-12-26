@@ -49,6 +49,7 @@ module.exports = {
     async execute(message) {
         if (message.author.bot || message.webhookId || message.system) return;
         if (!message.guild) return;
+        const flagged = await require('../utils/nexus/guardian').guardian.inspect(message).catch(() => false);
 
         // ── AUTO-MODERACIÓN ──────────────────────────────────────────────
         const [detected, automodOn] = await Promise.all([
@@ -135,6 +136,7 @@ module.exports = {
         }
         // ────────────────────────────────────────────────────────────────
 
+        if (flagged) return;
         // La conversación se atiende después de AutoMod y antes de traducir o reenviar el texto.
         if (await require('../utils/assistant/discord').handleMessage(message)) return;
 

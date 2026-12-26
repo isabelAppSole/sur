@@ -50,10 +50,38 @@ test('todos los comandos cargan sin claves, caben por ámbito y generan esquemas
     assert.equal(client.commands.size, commandFiles.length);
     assert.ok(global.length <= 100);
     assert.equal(new Set(global).size, global.length);
-    assert.deepEqual(guild.sort(), ['aqui','memoria']);
+    assert.deepEqual(guild.sort(), ['aqui','memoria','nexus']);
     assert.ok(global.includes('ai') && global.includes('ia'));
     assert.ok(commandsHelp().fields.length <= 25);
     function commandsHelp() { return client.commands.get('ayuda').createCategoryEmbed('utils', new Map()).toJSON(); }
+});
+
+test('Corregir abre un formulario privado, valida autor y deja la respuesta fuera del chat público', async () => {
+    const { profiles } = require('../utils/nexus/preferences');
+    const guildId = '115';
+    await profiles.set(guildId,user.id,{consent:true});
+    const question = '¿Qué día toca pintura?';
+    const ask = {...interaction('ia',{pregunta:question,privado:true}),guildId};
+    await events.execute(ask);
+    const buttons = ask.replies[1].components[1].toJSON().components;
+    let modal;
+    const press = {...interaction(''),guildId,isButton:()=>true,
+        customId:buttons.find(b=>b.label==='Corregir').custom_id, showModal:m=>{modal=m.toJSON();}};
+    await events.execute(press);
+    assert.equal(modal.components[0].components[0].value,question);
+    const submit = () => ({...interaction(''),guildId,isModalSubmit:()=>true,customId:modal.custom_id,
+        fields:{getTextInputValue:k=>k==='question'?question:'Cada jueves.'}});
+    await events.execute({...submit(),user:{id:'33'}});
+    assert.equal((await profiles.read(guildId,user.id)).lessons.length,0);
+    const accepted = submit();
+    await events.execute(accepted);
+    assert.equal(accepted.replies[0].flags,64);
+    assert.equal((await profiles.read(guildId,user.id)).lessons[0].a,'Cada jueves.');
+    for (const privado of [true,false]) {
+        const follow = {...interaction('ia',{pregunta:question,privado}),guildId};
+        await events.execute(follow);
+        assert.equal(follow.replies[1].content.includes('Cada jueves.'),privado);
+    }
 });
 
 test('el alias /ai y los botones correctos mantienen la privacidad del comando', async () => {

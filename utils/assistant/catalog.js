@@ -15,11 +15,11 @@ const groups = [
     [/modera|seguridad|spam|sancion/, ['moderacion', 'automod', 'antiraid', 'slowmode', 'clear']],
     [/juego|diver|jugar|ocio/, ['jugar', 'trivia', 'diversion', 'meme', 'dados']],
     [/moneda|econom/, ['economy', 'shop', 'transferir', 'canjear']],
-    [/configura|personaliz/, ['aqui', 'memoria', 'welcomeset', 'language']],
+    [/configura|personaliz/, ['nexus', 'aqui', 'memoria', 'welcomeset', 'language']],
     [/info|estadistic/, ['serverinfo', 'userinfo', 'infobot', 'ping']],
 ];
 const examples = {
-    ia: 'pregunta:¿Qué es una API?', aqui: 'accion:activar', memoria: 'estado',
+    nexus: 'inicio', ia: 'pregunta:¿Qué es una API?', aqui: 'accion:activar', memoria: 'estado',
     welcomeset: 'probar', dados: 'formula:2d6+1', dado: 'lados:6 cantidad:2',
     economy: 'balance', diversion: 'abrazo usuario:@amigo', moderacion: 'ban usuario:@usuario razon:spam',
 };

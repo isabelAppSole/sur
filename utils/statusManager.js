@@ -3,11 +3,7 @@ const { ActivityType } = require('discord.js');
 // Rotaciones de estado por fase (cada 30 s = 2 min por fase)
 const ROTATIONS_PER_PHASE = 4;
 
-// Fases del ciclo de dispositivo:
-//   0 = 📱 móvil  + online
-//   1 = 🟢 normal + online
-//   2 = 🌙 normal + idle
-const PHASES = ['mobile-online', 'desktop-online', 'desktop-idle'];
+const PHASES = ['online', 'idle'];
 
 class StatusManager {
     constructor(client) {
@@ -22,7 +18,7 @@ class StatusManager {
     initialize() {
         this.updateStatusMessages();
         this.startStatusRotation();
-        console.log('✅ Sistema de estado dinámico iniciado (📱 → 🟢 → 🌙)');
+        console.log('✅ Sistema de estado dinámico iniciado (🟢 → 🌙)');
     }
 
     updateStatusMessages() {
@@ -49,7 +45,7 @@ class StatusManager {
         this.statusInterval = setInterval(() => this.setNextStatus(), 30_000);
     }
 
-    /** Devuelve el presenceStatus y si necesitamos pedir reconexión */
+    /** Devuelve el presenceStatus */
     _currentPhase() {
         return PHASES[this.phaseIndex];
     }
@@ -61,7 +57,7 @@ class StatusManager {
         const status = this.statusMessages[this.currentStatusIndex];
 
         // Determinar el estado de presencia según la fase
-        const presenceStatus = phase === 'desktop-idle' ? 'idle' : 'online';
+        const presenceStatus = phase;
 
         try {
             this.client.user.setPresence({
@@ -70,7 +66,7 @@ class StatusManager {
             });
         } catch (_) { /* el cliente puede no estar listo aún */ }
 
-        const icon = phase === 'mobile-online' ? '📱' : phase === 'desktop-online' ? '🟢' : '🌙';
+        const icon = phase === 'online' ? '🟢' : '🌙';
         console.log(`🔄 [${icon}] ${presenceStatus.toUpperCase()}: ${this.getActivityTypeName(status.type)} ${status.name}`);
 
         // Avanzar índice de mensaje
@@ -80,22 +76,7 @@ class StatusManager {
         this.rotationCount++;
         if (this.rotationCount >= ROTATIONS_PER_PHASE) {
             this.rotationCount = 0;
-            const prevPhase = this._currentPhase();
             this.phaseIndex = (this.phaseIndex + 1) % PHASES.length;
-            const nextPhase = this._currentPhase();
-            await this._onPhaseChange(prevPhase, nextPhase);
-        }
-    }
-
-    async _onPhaseChange(from, to) {
-        console.log(`🔁 Cambiando fase: ${from} → ${to}`);
-
-        // Reconectar solo cuando cambia el tipo de dispositivo (móvil ↔ escritorio)
-        const wasM = from === 'mobile-online';
-        const isM  = to   === 'mobile-online';
-
-        if (wasM !== isM) {
-            await global.switchDeviceMode?.(this.client, isM);
         }
     }
 

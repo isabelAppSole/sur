@@ -10,7 +10,7 @@ client.on('ready', () => {
     console.log(`DEBUG: Client ID desde env: ${process.env.CLIENT_ID}`);
     
     // Generar enlace de invitación correcto
-    const inviteUrl = `https://discord.com/api/oauth2/authorize?client_id=${process.env.CLIENT_ID}&permissions=2147483647&scope=bot%20applications.commands`;
+    const inviteUrl = require('./utils/nexus/platform').invite(process.env.CLIENT_ID);
     console.log(`DEBUG: Enlace de invitación:`);
     console.log(inviteUrl);
     

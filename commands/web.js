@@ -53,7 +53,7 @@ module.exports = {
                 .setLabel('Añadirme')
                 .setEmoji('<:join:1490873743101136988>')
                 .setStyle(ButtonStyle.Link)
-                .setURL('https://discord.com/oauth2/authorize?client_id=766405066860527688&permissions=8&integration_type=0&scope=bot')
+                .setURL(require('../utils/nexus/platform').invite(interaction.client.user.id))
         );
 
         await interaction.reply({

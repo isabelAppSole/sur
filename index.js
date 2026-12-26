@@ -1,48 +1,7 @@
 // Cargar variables de entorno desde .env (necesario fuera de Replit)
 require('dotenv').config();
 
-// ── PARCHE MÓVIL ────────────────────────────────────────────────────────────
-{
-    global.BOT_IS_MOBILE = true;
-
-    const dws    = require('@discordjs/ws');
-    const OrigWS = dws.WebSocketManager;
-
-    class MobileAwareWSManager extends OrigWS {
-        constructor(options) {
-            super({
-                ...options,
-                identifyProperties: global.BOT_IS_MOBILE
-                    ? { browser: 'Discord iOS', device: 'Discord iOS', os: 'iOS' }
-                    : { browser: 'discord.js',  device: 'discord.js',  os: process.platform },
-            });
-        }
-    }
-
-    global.switchDeviceMode = async (client, mobile) => {
-        global.BOT_IS_MOBILE = mobile;
-        const wsManager = client?.ws?._ws;
-        if (!wsManager) return;
-
-        wsManager.options.identifyProperties = mobile
-            ? { browser: 'Discord iOS', device: 'Discord iOS', os: 'iOS' }
-            : { browser: 'discord.js',  device: 'discord.js',  os: process.platform };
-
-        try {
-            await wsManager.destroy({ code: 1000 });
-            await wsManager.connect();
-            console.log(`🔄 Modo dispositivo → ${mobile ? '📱 Móvil' : '🖥️ Escritorio'}`);
-        } catch (e) {
-            console.error('Error al cambiar modo de dispositivo:', e.message);
-        }
-    };
-
-    const cached = require.cache[require.resolve('@discordjs/ws')];
-    if (cached) cached.exports = { ...dws, WebSocketManager: MobileAwareWSManager };
-}
-// ────────────────────────────────────────────────────────────────────────────
-
-const { Client, GatewayIntentBits, Collection } = require("discord.js");
+const { Client, Collection } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 const config = require("./config");
@@ -109,54 +68,46 @@ if (process.env.DATABASE_URL) {
     console.warn('Sin DATABASE_URL. La IA usará almacenamiento local. Otras funciones del bot necesitan PostgreSQL.');
 }
 
-// 🔥 AQUÍ ESTÁ EL FIX (único cambio real)
-const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.GuildMembers,
-        GatewayIntentBits.GuildPresences, // ✅ AÑADIDO (CLAVE)
-        GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildEmojisAndStickers,
-    ],
-});
+const { startupIntents } = require('./utils/nexus/platform');
+async function start() {
+    const client = new Client({ intents: await startupIntents(config.token) });
+    client.commands = new Collection();
 
-client.commands = new Collection();
+    const commandsPath = path.join(__dirname, "commands");
+    const commandFiles = fs.readdirSync(commandsPath).filter(f => f.endsWith(".js"));
 
-const commandsPath = path.join(__dirname, "commands");
-const commandFiles = fs.readdirSync(commandsPath).filter(f => f.endsWith(".js"));
-
-for (const file of commandFiles) {
-    const command = require(path.join(commandsPath, file));
-    if ("data" in command && "execute" in command) {
-        client.commands.set(command.data.name, command);
-        console.log(`✅ Comando cargado: ${command.data.name}`);
-    } else {
-        console.log(`⚠️ El comando en ${file} no tiene la estructura requerida.`);
+    for (const file of commandFiles) {
+        const command = require(path.join(commandsPath, file));
+        if ("data" in command && "execute" in command) {
+            client.commands.set(command.data.name, command);
+            console.log(`✅ Comando cargado: ${command.data.name}`);
+        } else {
+            console.log(`⚠️ El comando en ${file} no tiene la estructura requerida.`);
+        }
     }
-}
 
-const eventsPath = path.join(__dirname, "events");
-const eventFiles = fs.readdirSync(eventsPath).filter(f => f.endsWith(".js"));
+    const eventsPath = path.join(__dirname, "events");
+    const eventFiles = fs.readdirSync(eventsPath).filter(f => f.endsWith(".js"));
 
-for (const file of eventFiles) {
-    const event = require(path.join(eventsPath, file));
-    if (event.once) {
-        client.once(event.name, (...args) => {
-            console.log(`🔥 Evento ejecutado (once): ${event.name}`);
-            event.execute(...args);
-        });
-    } else {
-        client.on(event.name, (...args) => {
-            console.log(`🔥 Evento ejecutado: ${event.name}`);
-            event.execute(...args);
-        });
+    for (const file of eventFiles) {
+        const event = require(path.join(eventsPath, file));
+        if (event.once) {
+            client.once(event.name, (...args) => {
+                console.log(`🔥 Evento ejecutado (once): ${event.name}`);
+                event.execute(...args);
+            });
+        } else {
+            client.on(event.name, (...args) => {
+                console.log(`🔥 Evento ejecutado: ${event.name}`);
+                event.execute(...args);
+            });
+        }
+        console.log(`✅ Evento cargado: ${event.name}`);
     }
-    console.log(`✅ Evento cargado: ${event.name}`);
+    await client.login(config.token);
 }
-
-process.on("unhandledRejection", (error) => {
-    console.error("Error no manejado:", error);
+process.on('unhandledRejection', e => console.error('Error no manejado', e?.code || e?.name || 'desconocido'));
+start().catch(err => {
+    console.error('Error de inicio de Soledad', err.code || err.name);
+    process.exitCode = 1;
 });
-
-client.login(config.token);

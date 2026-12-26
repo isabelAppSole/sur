@@ -17,7 +17,7 @@ async function execute(i) {
     await i.deferReply({ flags: 64 });
     try {
         const action = i.options.getString('accion') || 'activar';
-        const previous = (await store.get(i.guildId)).channel;
+        const {channel:previous,nexus} = await store.get(i.guildId);
         if (action === 'estado') return i.editReply(previous
             ? '<#' + previous.id + '> · ' + previous.mode + ' · ' + (previous.paused ? 'pausado' : 'activo')
             : 'Todavía no hay un canal de conversación.');
@@ -26,9 +26,11 @@ async function execute(i) {
         if (action === 'eliminar') config = null;
         else if (action === 'pausar') config = { ...previous, paused: true };
         else {
+            if (i.client?.options?.intents && !i.client.options.intents.has('MessageContent'))
+                throw new InputError('Falta el acceso al contenido de mensajes. Puedes usar /ia o mencionarme.');
             const target = action === 'reanudar' ? await i.guild.channels.fetch(previous.id) : i.options.getChannel('canal') || i.channel;
             const mode = action === 'reanudar' ? previous.mode : i.options.getString('modo') || 'local';
-            if (mode === 'auto' && !enabled()) throw new InputError('Groq no está habilitado. Puedes activar el modo local.');
+            if (mode === 'auto' && (!enabled() || nexus?.cloud === false)) throw new InputError('Groq no está habilitado. Puedes activar el modo local.');
             if (target?.type !== ChannelType.GuildText || target.guildId !== i.guildId ||
                 !target.permissionsFor(i.guild.members.me)?.has(['ViewChannel', 'SendMessages']) ||
                 !target.permissionsFor(i.member)?.has(['ViewChannel', 'SendMessages']))

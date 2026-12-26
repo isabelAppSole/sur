@@ -11,6 +11,9 @@ module.exports = {
     async execute(client) {
         console.log(`🚀 ¡Bot iniciado como ${client.user.tag}!`);
         
+        try { require('../utils/nexus/panel').startPanel(client); }
+        catch { console.warn('Panel Nexus desactivado. Revisa NEXUS_PANEL_URL.'); }
+
         // Inicializar el sistema de estado dinámico
         client.statusManager = new StatusManager(client);
         client.statusManager.initialize();

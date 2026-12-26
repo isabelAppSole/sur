@@ -37,7 +37,7 @@ function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dir
         )`).catch(error => { ready = null; throw error; });
     }
     function file(id) {
-        if (!/^\d{1,22}$/.test(id)) throw new InputError('Servidor incorrecto.');
+        if (!/^(?:\d{1,22}|p_\d{1,22}_\d{1,22})$/.test(id)) throw new InputError('Identificador incorrecto.');
         return path.join(folder, id + '.json');
     }
     function remember(id, state) {
@@ -86,13 +86,28 @@ function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dir
         remember(id, state);
         return response;
     }
-    async function update(id, change) {
-        const job = (pending.get(id) || Promise.resolve()).catch(() => {}).then(() => save(id, change));
+    async function serialize(id, work) {
+        const job = (pending.get(id) || Promise.resolve()).catch(() => {}).then(work);
         pending.set(id, job);
         try { return await job; }
         finally { if (pending.get(id) === job) pending.delete(id); }
     }
-    return { get, update, storage: pool ? 'PostgreSQL' : 'disco local' };
+    const update = (id, change) => serialize(id, () => save(id, change));
+    function removeProfile(id) {
+        if (!/^p_\d{1,22}_\d{1,22}$/.test(id)) throw new InputError('Perfil incorrecto.');
+        return serialize(id, async () => {
+            if (pool) {
+                await ensure();
+                await pool.query('DELETE FROM soledad_ia WHERE guild_id=$1', [id]);
+            } else {
+                await fs.rm(file(id), { force: true });
+                await fs.rm(file(id) + '.tmp', { force: true });
+            }
+            // Una lectura iniciada antes del borrado no debe restaurar el perfil en la caché.
+            remember(id, empty());
+        });
+    }
+    return { get, update, removeProfile, storage: pool ? 'PostgreSQL' : 'disco local' };
 }
 
 let pool;

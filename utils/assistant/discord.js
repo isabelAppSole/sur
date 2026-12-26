@@ -1,8 +1,10 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const { engine } = require('./engine');
 const { InputError, store } = require('./store');
 const { getLanguage } = require('../i18n');
 const { enabled } = require('../ai');
+const { actions } = require('../nexus/actions');
+const { profiles } = require('../nexus/preferences');
 const language = guildId => process.env.DATABASE_URL ? getLanguage(guildId) : 'es';
 
 const allowedMentions = { parse: [], repliedUser: false };
@@ -54,7 +56,13 @@ function controls(result, ctx) {
     }
     if (result.command) add('Ver permisos', 'permissions', ButtonStyle.Primary);
     add('Olvidar chat', 'clear');
-    return [row];
+    if (!ctx.guildId) return [row];
+    const feedback = new ActionRowBuilder();
+    for (const [label, op] of [['Útil','useful'],['Más breve','breve'],['Más detalle','amplia'],['Corregir','correct'],['Escuchar','listen']]) {
+        feedback.addComponents(new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Secondary)
+            .setCustomId(['soleia',ctx.user.id,ctx.private ? 'p' : 'g',ctx.mode,result.tag,op].join(':')));
+    }
+    return [row, feedback];
 }
 
 function payload(result, ctx) {
@@ -79,7 +87,8 @@ function payload(result, ctx) {
 const failure = err => ({ content: err instanceof InputError ? err.message : 'No pude completar la consulta. Inténtalo de nuevo en unos segundos.', allowedMentions });
 
 function context(i, mode, hidden) {
-    return { guildId: i.guildId, channelId: i.channelId, user: i.user, client: i.client, guild: i.guild, mode, private: hidden };
+    return { guildId: i.guildId, channelId: i.channelId, user: i.user, client: i.client, guild: i.guild,
+        channel:i.channel, member:i.member, mode, private: hidden };
 }
 
 async function slash(i) {
@@ -93,9 +102,12 @@ async function slash(i) {
             throw new InputError('Las imágenes necesitan Groq. En modo local puedes adjuntar texto o código.');
         const ctx = context(i, mode, hidden);
         ctx.hasFile = !!file;
+        const question = i.options.getString('pregunta', true);
+        const proposal = await actions.preview(ctx, question);
+        if (proposal) return await i.editReply(proposal);
         ctx.lang = await language(i.guildId);
         const result = await engine.ask(ctx, {
-            question: i.options.getString('pregunta', true), reset: i.options.getBoolean('nuevo'),
+            question, reset: i.options.getBoolean('nuevo'),
             attachment: await readAttachment(file),
         });
         return await i.editReply(payload(result, ctx));
@@ -108,6 +120,35 @@ async function button(i) {
     const ctx = context(i, mode, visibility === 'p');
     const current = engine.current(ctx);
     if (!current || current.tag !== tag) return i.reply({ content: 'Esta respuesta ya no está activa. Usa los botones de la última respuesta.', flags: 64 });
+    if (op === 'correct') {
+        if (!current.canCorrect) return i.reply({ content:'Activa tu perfil con `/nexus perfil aceptar:true` y usa `/nexus corregir` para guardar una respuesta privada.', flags:64 });
+        const prompt = new TextInputBuilder().setCustomId('question').setLabel('Pregunta que quieres recordar')
+            .setStyle(TextInputStyle.Short).setMaxLength(180).setRequired(true);
+        if (current.question) prompt.setValue(current.question);
+        const answer = new TextInputBuilder().setCustomId('answer').setLabel('Respuesta para tu chat privado')
+            .setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(true)
+            .setPlaceholder('Sin datos personales, enlaces ni menciones.');
+        return i.showModal(new ModalBuilder().setTitle('Guardar corrección privada')
+            .setCustomId(['nxfix',owner,visibility,mode,tag].join(':'))
+            .addComponents(new ActionRowBuilder().addComponents(prompt),new ActionRowBuilder().addComponents(answer)));
+    }
+    if (op === 'listen') {
+        await i.deferReply({ flags:64 });
+        try {
+            const content = current.last || i.message.content.split('\n-# Soledad ❣ · ')[0];
+            const audio = await require('../nexus/voice').readAloud(i, content);
+            return await i.editReply(audio);
+        } catch (err) { return i.editReply(failure(err)); }
+    }
+    if (['useful','breve','amplia'].includes(op)) {
+        if (current.rated) return i.reply({content:'Ya valoraste esta respuesta.',flags:64});
+        current.rated = true;
+        await i.deferReply({flags:64});
+        try {
+            if ((await store.get(ctx.guildId)).paused) throw new InputError('La memoria está pausada.');
+            return await i.editReply(await profiles.rate(ctx.guildId, ctx.user.id, op));
+        } catch (err) { current.rated = false; return i.editReply(failure(err)); }
+    }
     if (op === 'clear') {
         try {
             engine.forget(ctx);
@@ -123,6 +164,19 @@ async function button(i) {
         if (engine.current(ctx)?.tag !== tag) throw new InputError('Usa la respuesta más reciente.');
         const result = await engine.ask(ctx, { question: prompts[op] });
         return await i.editReply(payload(result, ctx));
+    } catch (err) { return i.editReply(failure(err)); }
+}
+
+async function correction(i) {
+    const [,owner,visibility,mode,tag] = i.customId.split(':');
+    await i.deferReply({flags:64});
+    try {
+        const ctx = context(i,mode,visibility === 'p');
+        if (owner !== i.user.id || !ctx.guildId || engine.current(ctx)?.tag !== tag)
+            throw new InputError('Esta respuesta ya no está activa. Puedes usar `/nexus corregir`.');
+        if ((await store.get(ctx.guildId)).paused) throw new InputError('La memoria está pausada.');
+        return await i.editReply(await profiles.correct(ctx.guildId,owner,
+            i.fields.getTextInputValue('question'), i.fields.getTextInputValue('answer')));
     } catch (err) { return i.editReply(failure(err)); }
 }
 
@@ -152,8 +206,11 @@ async function handleMessage(message) {
     const request = route(message, cfg.channel);
     if (!request) return false;
     const ctx = { client: message.client, guild: message.guild, guildId: message.guildId, channelId: message.channelId,
+        member:message.member, channel:message.channel,
         user: message.author, mentions: message.mentions.users, mode: request.mode, private: false };
     try {
+        const proposal = await actions.preview(ctx, request.question);
+        if (proposal) { await message.reply(proposal); return true; }
         await message.channel.sendTyping().catch(() => {});
         ctx.lang = await language(message.guildId);
         const result = await engine.ask(ctx, request);
@@ -163,4 +220,4 @@ async function handleMessage(message) {
     }
     return true;
 }
-module.exports = { slash, button, handleMessage, route, payload, readAttachment, allowedMentions };
+module.exports = { slash, button, correction, handleMessage, route, payload, readAttachment, allowedMentions };

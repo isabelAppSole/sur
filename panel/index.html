@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101117">
+<title>Soledad Nexus · Configuración</title>
+<link rel="stylesheet" href="/panel.css"><script src="/panel.js" defer></script>
+</head><body>
+<header><div class="bar"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0Q20 20 0 20Q20 20 20 40Q20 20 40 20Q20 20 20 0Z" fill="currentColor"/><circle cx="33" cy="6" r="3" fill="currentColor"/></svg>Soledad <span>Nexus</span></div><button class="ghost" id="logout" hidden>Salir del panel ↗</button></div></header>
+<main>
+<div id="locked" role="status">Comprobando tu acceso…</div>
+<section id="dashboard" hidden>
+<div class="hero">
+<div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div>
+<div class="eyebrow"><span class="dot"></span> Panel del servidor</div>
+<h1 id="name"></h1>
+<p id="intents"></p>
+</div>
+<div class="metrics">
+<div><small>Consultas públicas</small><strong id="queries"></strong><span>Desde el arranque</span></div>
+<div><small>Memoria compartida</small><strong id="lessons"></strong><span id="memory"></span></div>
+<div><small>Canal de IA</small><strong id="channel"></strong><span>Configura con /aqui</span></div>
+<div><small>Alertas privadas</small><strong id="guard"></strong><span>Usa /nexus seguridad</span></div>
+</div>
+<div class="grid">
+<section class="card">
+<h2>Personalidad</h2><p>Elige cómo responderá Soledad por defecto.</p>
+<label for="tone">Tono de conversación</label>
+<select id="tone"><option value="cercana">Cercana</option><option value="directa">Directa</option><option value="tutora">Tutora</option><option value="ingeniosa">Ingeniosa</option></select>
+<label for="length">Extensión de las respuestas</label>
+<select id="length"><option value="breve">Breve</option><option value="normal">Equilibrada</option><option value="amplia">Detallada</option></select>
+<div class="preview"><small>✦ &nbsp;Ejemplo de tono</small><p id="preview"></p></div>
+</section>
+<section class="card">
+<h2>Funciones del chat</h2><p>Los cambios afectan solo a este servidor.</p>
+<label class="toggle"><span>Acciones con confirmación<small>Encuestas, modo lento, tema y mensajes fijados.</small></span><input id="actions" type="checkbox" role="switch"></label>
+<label class="toggle"><span>Voz y lectura<small>Síntesis local. La transcripción requiere Groq y aceptación del usuario.</small></span><input id="voice" type="checkbox" role="switch"></label>
+<label class="toggle"><span>Groq en Nexus<small id="provider"></small></span><input id="cloud" type="checkbox" role="switch"></label>
+</section>
+</div>
+<footer><span role="status" id="message"></span><div><button class="ghost" id="reset">Deshacer</button><button id="save" disabled>Guardar cambios</button></div></footer>
+<p class="note">Guardar reinicia el contexto temporal del chat. Las lecciones y los perfiles se conservan.</p>
+</section>
+</main></body></html>

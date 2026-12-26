@@ -2,10 +2,7 @@ const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, Butt
 
 const SUPPORT_SERVER = 'https://discord.gg/vF237WtTq6';
 
-// Para verificación: Discord exige verificar el bot a partir de 75 servidores.
-// Sin verificación, el bot no puede unirse a más de 100 servidores.
-const VERIFY_THRESHOLD = 75;
-const MAX_UNVERIFIED = 100;
+const { verification, invite } = require('../utils/nexus/platform');
 
 function formatUptime(ms) {
     const totalSeconds = Math.floor(ms / 1000);
@@ -42,26 +39,7 @@ module.exports = {
         const createdAt = Math.floor(bot.createdTimestamp / 1000);
         const ping = client.ws.ping;
 
-        // Cálculo de servidores para verificación
-        const serversToVerify = Math.max(0, VERIFY_THRESHOLD - guildCount);
-        const serversToMax = Math.max(0, MAX_UNVERIFIED - guildCount);
-        const isVerified = guildCount >= VERIFY_THRESHOLD;
-
-        let verifyText;
-        if (guildCount >= MAX_UNVERIFIED) {
-            verifyText = '✅ Bot verificado (límite sin verificación superado)';
-        } else if (guildCount >= VERIFY_THRESHOLD) {
-            verifyText = `⚠️ Verificación **requerida** · Faltan verificar (${serversToMax} para el límite)`;
-        } else {
-            verifyText = `📋 Faltan **${serversToVerify}** servidores para requerir verificación\n🔒 Faltan **${serversToMax}** para el límite sin verificar`;
-        }
-
-        // Barra de progreso visual hacia la verificación
-        const progress = Math.min(guildCount, VERIFY_THRESHOLD);
-        const filled = Math.round((progress / VERIFY_THRESHOLD) * 10);
-        const empty = 10 - filled;
-        const progressBar = '█'.repeat(filled) + '░'.repeat(empty);
-        const percent = Math.min(100, Math.round((guildCount / VERIFY_THRESHOLD) * 100));
+        const verifyText = await verification(client);
 
         const embed = new EmbedBuilder()
             .setColor('#FF69B4')
@@ -99,10 +77,7 @@ module.exports = {
                 },
                 {
                     name: '🏅 Verificación de Discord',
-                    value: [
-                        verifyText,
-                        `\`${progressBar}\` ${percent}% (${guildCount}/${VERIFY_THRESHOLD})`,
-                    ].join('\n'),
+                    value: verifyText,
                     inline: false
                 }
             )
@@ -119,7 +94,7 @@ module.exports = {
                 .setStyle(ButtonStyle.Link),
             new ButtonBuilder()
                 .setLabel('➕ Invitar a Soledad')
-                .setURL(`https://discord.com/oauth2/authorize?client_id=${bot.id}&permissions=8&scope=bot%20applications.commands`)
+                .setURL(invite(bot.id))
                 .setStyle(ButtonStyle.Link)
         );
 

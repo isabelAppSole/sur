@@ -17,7 +17,7 @@ client.on('ready', () => {
     console.log(`NUEVA APP: Bot conectado como ${client.user.tag}`);
     console.log(`NUEVA APP: ID: ${client.user.id}`);
     console.log(`NUEVA APP: Enlace de invitación:`);
-    console.log(`https://discord.com/api/oauth2/authorize?client_id=${client.user.id}&permissions=2147483647&scope=bot%20applications.commands`);
+    console.log(require('./utils/nexus/platform').invite(client.user.id));
 });
 
 client.on('interactionCreate', (interaction) => {

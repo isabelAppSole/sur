@@ -181,10 +181,17 @@ module.exports = {
         processedInteractions.add(interaction.id);
         setTimeout(() => processedInteractions.delete(interaction.id), 10000).unref();
 
+        if (interaction.isModalSubmit?.() && interaction.customId.startsWith('nxfix:')) {
+            return require('../utils/assistant/discord').correction(interaction).catch(() => {});
+        }
+
         // ===============================
         // 🔘 BOTONES
         // ===============================
         if (interaction.isButton()) {
+            if (interaction.customId.startsWith('nxrun:')) {
+                return require('../utils/nexus/actions').actions.run(interaction).catch(() => {});
+            }
             if (interaction.customId.startsWith('soleia:')) {
                 return require('../utils/assistant/discord').button(interaction).catch(() => {});
             }

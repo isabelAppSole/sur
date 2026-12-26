@@ -1,4 +1,4 @@
-// Estos dos comandos son de administración de servidor. El catálogo global ya tiene 100 entradas.
+// Los comandos por servidor se registran de forma independiente. El catálogo global ya tiene 100 entradas.
 async function registerGuild(guild) {
     for (const command of guild.client.commands.values()) {
         if (!command.guildOnly) continue;

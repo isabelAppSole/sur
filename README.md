@@ -1,6 +1,48 @@
-# Soledad ❣ · IA para Discord
+# Soledad Nexus · IA para Discord
 
 Prueba `/ia pregunta:¿Cómo uso /welcomeset?` y luego `/ia pregunta:¿Qué permisos necesito?`. Soledad toma las opciones y los permisos del propio bot y conserva el tema de la conversación. `/ai` es un alias.
+
+## Primeros pasos con Nexus
+
+Abre `/nexus inicio` en un servidor. Las respuestas de este comando son privadas en Discord. En `/nexus estado` puedes consultar la insignia que devuelve Discord, los accesos solicitados al conectarse, el almacenamiento y las funciones habilitadas.
+
+| Objetivo | En Discord |
+| --- | --- |
+| Activar mi perfil en este servidor | `/nexus perfil aceptar:true apodo:Luna tono:tutora extension:breve` |
+| Dejar una corrección personal | Pulsa **Corregir** en la última respuesta o usa `/nexus corregir pregunta:¿Cuándo ensayamos? respuesta:Cada martes.` |
+| Probarla en privado | `/ia pregunta:¿Cuándo ensayamos? privado:true` |
+| Revisar, exportar o eliminar | `/nexus datos`, `/nexus quitar pregunta:¿Cuándo ensayamos?` o `/nexus olvidar confirmar:true` |
+| Consultar el tratamiento de los datos | `/nexus privacidad` |
+
+El perfil está desactivado hasta que aceptes. Tu tono y la extensión se aplican a tus conversaciones. El apodo guardado y las correcciones se usan solo en respuestas privadas. **Útil** registra una valoración. **Más breve** y **Más detalle** cambian la extensión preferida de las próximas respuestas del modelo. Puedes elegir un tono cercano, directo, de tutora o ingenioso.
+
+### Acciones con confirmación
+
+Escribe una de estas peticiones en `/ia`, en modo Automático o Local, dentro del canal de texto que quieras modificar. También puedes mencionar a Soledad. Solo la última propuesta de cada persona en un servidor sigue vigente. Puedes cancelarla o confirmarla durante 60 segundos. El bot vuelve a comprobar los permisos de ambos al confirmar, incluso si pediste la vista previa en privado. **El cambio se aplica en el canal**.
+
+| Petición | Permiso específico del usuario y el bot |
+| --- | --- |
+| `crea una encuesta ¿Cuándo jugamos? \| Hoy \| Mañana` | Enviar encuestas. Dura 24 horas y admite de 2 a 5 opciones. |
+| `pon modo lento 15 segundos` | Gestionar canales. Se admite de 0 a 21600 segundos. |
+| `cambia el tema del canal a Club de lectura` | Gestionar canales |
+| `fija mensaje 123456789012345678` | Fijar mensajes y leer el historial. Sustituye el número por un ID del canal. |
+
+El intérprete usa reglas para estas cuatro acciones. Las respuestas del modelo, los archivos y la voz quedan fuera de la ejecución. Se admiten seis propuestas por minuto por usuario.
+
+### Voz
+
+- **Escuchar** o `/nexus leer texto:Hola, soy Soledad` genera un WAV privado con eSpeak NG en español latino. Lee hasta 700 caracteres en el servidor del bot. Omite enlaces y bloques de código.
+- `/nexus audio` con una nota de hasta 6 MiB y 90 segundos y `aceptar:true` devuelve una respuesta privada en texto y audio. Se admiten OGG, WAV, MP3, M4A, WebM, FLAC y MP4. FFmpeg extrae el audio en memoria antes de enviarlo a Groq.
+- Para `/nexus hablar aceptar:true` entra en un canal de voz normal donde tú y el bot puedan ver el canal, conectarse y hablar. Espera «Habla ahora». Se procesa un turno de tu cuenta de hasta 20 segundos. **Los presentes oirán la respuesta**. Soledad se desconecta al terminar. Usa `/nexus detener` para cancelar.
+- Cada nota o turno requiere aceptación y transcripción por Groq. Hay un máximo de 12 solicitudes de transcripción por minuto por servidor. Nexus no guarda grabaciones en su base de datos. El texto de la conversación por voz usa una sesión temporal separada. Los mensajes y archivos entregados a Discord siguen sujetos a su propia conservación.
+
+### Configuración del servidor
+
+Estas opciones requieren **Administrar servidor**. Los valores iniciales son tono cercano, extensión normal, acciones y voz permitidas y acceso a Groq si el alojamiento lo habilita. Las alertas están desactivadas.
+
+- `/nexus configurar tono:directa extension:breve acciones:true voz:true nube:false` ajusta los valores. Cambiarlos reinicia los chats temporales. El interruptor de nube controla Groq en el chat y la voz de Nexus. Wikipedia sigue disponible bajo petición. Los comandos independientes de traducción, entretenimiento y moderación tienen su propia lógica.
+- `/nexus panel` abre estos controles en el navegador. El enlace privado sirve una vez durante dos minutos. La sesión dura 15 minutos. Se vuelve a comprobar tu permiso en Discord al consultar o guardar. El panel muestra estadísticas agregadas y ajustes del servidor, sin conversaciones ni perfiles.
+- `/nexus seguridad accion:activar canal:#alertas` requiere acceso al contenido de mensajes y un canal de texto oculto para `@everyone` donde el bot pueda escribir. Revisa también los permisos de los demás roles. Las reglas locales detectan indicios de estafa, hostigamiento dirigido, ráfagas y repeticiones entre cuentas. El aviso incluye el motivo, autor, canal y enlace. Revisa el contexto antes de actuar. Las alertas de Nexus no sancionan. Las reglas existentes de AutoMod funcionan por separado. Para detener los avisos usa `/nexus seguridad accion:desactivar`.
 
 ## Conversar
 
@@ -34,14 +76,19 @@ Estos dos comandos requieren **Administrar servidor**. Se registran al arrancar 
 
 1. Usa Node.js 22.12 o posterior. Instala las dependencias con `npm ci`. Ejecuta `npm test` antes de desplegar.
 2. Configura las variables en el alojamiento o copia `.env.example` a `.env` solo en tu entorno local. Establece `DISCORD_TOKEN` y `CLIENT_ID`. El resto del bot usa `DATABASE_URL` para PostgreSQL, incluidas las funciones de economía y moderación. Usa un volumen persistente si guardas datos en disco.
-3. En la aplicación de Discord activa los intents de contenido de mensajes, miembros y presencias usados por el bot. Invítalo con los ámbitos `bot` y `applications.commands`. Permite ver el canal, enviar mensajes y adjuntar archivos.
-4. Inicia o reinicia el proceso con `npm start`. Prueba primero `/ia pregunta:calcula (3+5)*2 modo:Local`. Activa `/aqui` en un canal de pruebas si quieres conversación sin comandos.
+3. Conserva la aplicación verificada y sus credenciales en el alojamiento. Revisa en el portal de Discord los accesos que requieren tus funciones. El arranque consulta los permisos de la aplicación para contenido de mensajes, miembros y presencias. Si falla la consulta, inicia con los accesos básicos. `/aqui` y las alertas necesitan contenido de mensajes. Las bienvenidas requieren eventos de miembros. Las invitaciones usan `bot` y `applications.commands` con permisos de chat. Concede los permisos adicionales solo en los canales que los necesiten.
+4. Inicia o reinicia el proceso con `npm start`. Prueba `/nexus estado` y `/ia pregunta:calcula (3+5)*2 modo:Local`. Los comandos `/nexus`, `/memoria` y `/aqui` se registran por servidor al arrancar y al entrar en un nuevo servidor.
+5. Para abrir el panel, expón el puerto HTTP del bot mediante un dominio HTTPS dedicado. Configura `NEXUS_PANEL_URL` con el origen público, por ejemplo `https://panel.example.org`. También se detectan `RAILWAY_PUBLIC_DOMAIN` y `RENDER_EXTERNAL_URL`. Sin dominio el panel queda apagado y se puede administrar desde Discord. Para desarrollo local se admite `http://127.0.0.1:3000`. Usa una sola instancia para que los accesos temporales y los turnos de voz lleguen al mismo proceso.
 
 | Variable opcional | Efecto |
 | --- | --- |
 | `GROQ_API_KEY` | Habilita la generación con Groq. Sin clave, el chat conserva las herramientas locales. |
 | `GROQ_MODEL` | Modelo de texto. Valor inicial `openai/gpt-oss-120b`. |
 | `GROQ_VISION_MODEL` | Modelo para imágenes. Valor inicial `qwen/qwen3.8-27b`. Requiere acceso en tu cuenta de Groq. |
+| `GROQ_STT_MODEL` | Modelo de transcripción. Valor inicial `whisper-large-v3-turbo`. |
+| `NEXUS_PANEL_URL` y `PORT` | Origen público y puerto de escucha del panel. Puerto predeterminado 3000. |
+| `NEXUS_PRIVACY_URL` | Política de privacidad HTTPS si Discord no proporciona una URL para la app. |
+| `NEXUS_DISABLE_INTENTS` | Excluye accesos opcionales al iniciar. Ejemplo `GuildPresences,GuildMembers,MessageContent`. |
 | `IA_LOCAL_ONLY=true` | Deshabilita Groq en el cliente compartido y Wikipedia en el chat. Otros comandos independientes como `/buscar` pueden seguir usando Internet. |
 | `IA_LIBRARY_PATH` | Archivo JSONL de conocimiento público para todos los servidores. Carga hasta 10 000 entradas y busca por título. Reinicia para recargarlo. |
 | `IA_DATA_DIR` | Carpeta de archivos por servidor si no existe `DATABASE_URL`. Por defecto `data/ia/`. Usa una sola instancia en este modo. |
@@ -57,5 +104,7 @@ Cada línea de la biblioteca usa este formato. El campo `source` es opcional.
 - **Privado** controla quién ve la respuesta en Discord. **Local** controla el envío al modelo. Combínalos para trabajar con texto de forma privada sin Groq. El bot sigue usando Discord para recibir y entregar los mensajes y descargar los adjuntos.
 - El contexto se guarda en RAM por servidor, canal, usuario y visibilidad. El modo local tiene su propia sesión. Se conservan hasta seis intercambios abreviados del modelo durante 30 minutos de inactividad. Se borran al reiniciar. Olvidar el chat no elimina mensajes ya publicados.
 - La memoria persistente contiene el canal elegido y hasta 500 preguntas y respuestas enseñadas por servidor. Se usa la tabla `soledad_ia` de PostgreSQL o, en ausencia de conexión configurada, archivos locales. Las lecciones se consultan localmente. El bot no entrena un modelo con los mensajes.
+- Los perfiles voluntarios se guardan por servidor y usuario hasta su eliminación. Incluyen la fecha de aceptación, preferencias, valoraciones y hasta 30 correcciones. `/memoria pausar` suspende el uso de perfiles. `/memoria borrar` conserva los perfiles personales. `/nexus olvidar confirmar:true` elimina tu perfil y contexto de Nexus de ese servidor, sin borrar mensajes de Discord ni respuestas compartidas.
+- La configuración del servidor conserva el canal de alertas y las preferencias de Nexus. Los contadores de detección y huellas de mensajes para alertas son temporales y se limpian en memoria. El equipo del servidor gestiona la conservación de los avisos ya publicados en Discord.
 - Se aceptan PNG, JPEG y WebP de hasta 2 MiB y archivos de texto UTF-8 de hasta 24 000 bytes. Al consultar con Groq, la pregunta, el historial reciente del modelo y el adjunto actual se envían al proveedor. Los adjuntos no se guardan en la memoria de conversación. Oculta credenciales y datos personales antes de enviar documentos o capturas.
 - Se permiten 12 consultas por minuto por persona y 35 llamadas de chat a Groq por minuto por servidor. Los otros comandos del bot mantienen sus límites propios.

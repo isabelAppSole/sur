@@ -4,6 +4,8 @@ module.exports = {
     name: Events.GuildDelete,
     async execute(guild) {
         require('../utils/assistant/engine').engine.clearGuild(guild.id, true);
+        require('../utils/nexus/guardian').guardian.clear(guild.id);
+        require('../utils/nexus/voice').shutdown(guild.id);
         console.log(`📤 Bot removido del servidor: ${guild.name} (${guild.memberCount} miembros)`);
         
         // Actualizar estados dinámicos
