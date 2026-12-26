@@ -103,7 +103,11 @@ async function initDatabase() {
     }
 }
 
-initDatabase();
+if (process.env.DATABASE_URL) {
+    initDatabase().catch(() => console.warn('No se pudo iniciar PostgreSQL. Revisa DATABASE_URL.'));
+} else {
+    console.warn('Sin DATABASE_URL. La IA usará almacenamiento local. Otras funciones del bot necesitan PostgreSQL.');
+}
 
 // 🔥 AQUÍ ESTÁ EL FIX (único cambio real)
 const client = new Client({

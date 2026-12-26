@@ -23,7 +23,7 @@ module.exports = {
         for (const file of commandFiles) {
             const filePath = path.join(commandsPath, file);
             const command = require(filePath);
-            if ('data' in command && 'execute' in command) {
+            if ('data' in command && 'execute' in command && !command.guildOnly) {
                 // Registrar comando principal
                 commands.push(command.data.toJSON());
                 
@@ -57,18 +57,12 @@ module.exports = {
 
             console.log(`✅ Registro global completado! ${commands.length} comandos activos.`);
 
-            // Limpiar comandos de guild para evitar duplicados (los comandos globales son suficientes)
-            const cleanupPromises = client.guilds.cache.map(guild =>
-                rest.put(
-                    Routes.applicationGuildCommands(client.user.id, guild.id),
-                    { body: [] }
-                ).catch(() => {})
-            );
-            await Promise.allSettled(cleanupPromises);
-            console.log(`✅ Comandos de servidor limpiados (sin duplicados).`);
         } catch (error) {
             console.error('❌ Error general de registro:', error);
         }
+
+        const { registerGuild } = require('../utils/assistant/register');
+        await Promise.allSettled(client.guilds.cache.map(guild => registerGuild(guild)));
 
         // Asegurar reglas nativas de AutoMod en todos los servidores (badge de AutoMod)
         ensureAutoModRulesAllGuilds(client).catch(err =>

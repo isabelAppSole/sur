@@ -47,7 +47,7 @@ module.exports = {
     name: 'messageCreate',
     once: false,
     async execute(message) {
-        if (message.author.bot) return;
+        if (message.author.bot || message.webhookId || message.system) return;
         if (!message.guild) return;
 
         // ── AUTO-MODERACIÓN ──────────────────────────────────────────────
@@ -134,6 +134,9 @@ module.exports = {
             return;
         }
         // ────────────────────────────────────────────────────────────────
+
+        // La conversación se atiende después de AutoMod y antes de traducir o reenviar el texto.
+        if (await require('../utils/assistant/discord').handleMessage(message)) return;
 
         // ── TRADUCCIÓN AUTOMÁTICA ─────────────────────────────────────────
         try {
@@ -311,12 +314,12 @@ module.exports = {
             const helpEmbed = new EmbedBuilder()
                 .setColor('#C084FC')
                 .setTitle('<a:lux:1385222769566027836> ¡Hola! Soy Soledad ❣')
-                .setDescription(`¡Hola <@${message.author.id}>! 👋 Usa **\`/ayuda\`** para ver todas mis funciones.\n\n💡 **Tip:** Mencioname con una frase y la convertiré en una **imagen de cita filosófica**.\n\u200B`)
+                .setDescription(`¡Hola <@${message.author.id}>! 👋 Usa **\`/ayuda\`** para ver todas mis funciones.\n\n💡 **Tip:** Escribe **@Soledad + pregunta** para conversar o **@Soledad frase + texto** para crear una cita.\n\u200B`)
                 .addFields(
                     { name: '📖 Todos los comandos', value: '`/ayuda` — Menú interactivo completo',              inline: true },
                     { name: '🎬 Ocio & Economía',    value: '`/yt`, `/meme`, `/economy`, `/shop`',               inline: true },
                     { name: '💬 Social & IA',        value: '`/ia`, `/frase`, `/carta`, `/horoscopo`',           inline: true },
-                    { name: '🖼️ Genera una cita',    value: 'Mencioname + texto → imagen filosófica al instante', inline: false },
+                    { name: '🖼️ Genera una cita',    value: '@Soledad frase + texto → imagen de cita', inline: false },
                     { name: '💎 VIP Premium',        value: 'Suscríbete en [**whop.com/soledad-858d**](https://whop.com/soledad-858d) y desbloquea comandos exclusivos.', inline: false }
                 )
                 .setThumbnail(message.client.user.displayAvatarURL({ dynamic: true }))

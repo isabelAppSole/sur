@@ -6,6 +6,8 @@ module.exports = {
     async execute(guild) {
         console.log(`📥 Bot añadido al servidor: ${guild.name} (${guild.memberCount} miembros)`);
 
+        await require('../utils/assistant/register').registerGuild(guild);
+
         if (guild.client.statusManager) {
             guild.client.statusManager.onGuildUpdate();
         }
@@ -109,7 +111,7 @@ module.exports = {
                 },
                 {
                     name: `${e('ia', '🤖')} Inteligencia Artificial`,
-                    value: '`/ia` para chatear con IA',
+                    value: '`/ia` para conversar · `/aqui` para elegir un canal · `/memoria` para enseñarme',
                     inline: true
                 }
             )

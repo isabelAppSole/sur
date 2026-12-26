@@ -3,6 +3,7 @@ const { Events } = require('discord.js');
 module.exports = {
     name: Events.GuildDelete,
     async execute(guild) {
+        require('../utils/assistant/engine').engine.clearGuild(guild.id, true);
         console.log(`📤 Bot removido del servidor: ${guild.name} (${guild.memberCount} miembros)`);
         
         // Actualizar estados dinámicos

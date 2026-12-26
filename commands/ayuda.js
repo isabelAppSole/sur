@@ -122,7 +122,7 @@ module.exports = {
             social: new EmbedBuilder()
                 .setTitle('💬 Social & Anime')
                 .setColor('#F472B6')
-                .setDescription('Interacciones sociales, anime y entretenimiento con IA.')
+                .setDescription('Conversa con /ia o mencióname. Prueba el modo local, el modo de estudio o adjunta una captura en privado.')
                 .addFields(
                     { name: '💋 Beso',            value: m('diversion', 'beso'),     inline: true },
                     { name: '🤗 Abrazar',         value: m('diversion', 'abrazo'),  inline: true },
@@ -168,6 +168,8 @@ module.exports = {
                     { name: '🏛️ Foro',             value: m('forum'),        inline: true },
                     { name: '🧹 Limpiar mensajes', value: m('clear'),        inline: true },
                     { name: '👋 Bienvenidas',      value: `${m('welcomeset', 'activar')} ${m('welcomeset', 'desactivar')}\n${m('welcomeset', 'canal')} ${m('welcomeset', 'mensaje')}\n${m('welcomeset', 'color')} ${m('welcomeset', 'imagen')}\n${m('welcomeset', 'probar')} ${m('welcomeset', 'ver')}\n${m('welcomeset', 'premium')} ✨`, inline: false },
+                    { name: '💬 Canal de IA', value: m('aqui'), inline: true },
+                    { name: '🧠 Memoria del servidor', value: m('memoria', 'estado') + ' · ' + m('memoria', 'ensenar'), inline: true },
                     { name: '🌤️ Clima',            value: m('clima'),        inline: true },
                     { name: '📖 Buscar Wikipedia', value: m('buscar'),       inline: true },
                     { name: '💹 Precio crypto',    value: m('crypto'),       inline: true },

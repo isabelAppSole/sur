@@ -2,3 +2,6 @@
 .env.*
 !.env.example
 node_modules/
+
+# Datos privados de la IA
+data/ia/

@@ -179,12 +179,15 @@ module.exports = {
     async execute(interaction) {
         if (processedInteractions.has(interaction.id)) return;
         processedInteractions.add(interaction.id);
-        setTimeout(() => processedInteractions.delete(interaction.id), 10000);
+        setTimeout(() => processedInteractions.delete(interaction.id), 10000).unref();
 
         // ===============================
         // 🔘 BOTONES
         // ===============================
         if (interaction.isButton()) {
+            if (interaction.customId.startsWith('soleia:')) {
+                return require('../utils/assistant/discord').button(interaction).catch(() => {});
+            }
 
             // ===== AUTOMOD MANUAL =====
             if (interaction.customId.startsWith('am_mute_') ||
@@ -480,13 +483,16 @@ module.exports = {
 
         console.log(`📋 Comando recibido: /${interaction.commandName}`);
 
-        const command = interaction.client.commands.get(interaction.commandName);
+        const command = interaction.client.commands.get(interaction.commandName)
+            || interaction.client.commands.find(c => c.alias === interaction.commandName);
 
         if (!command) {
             return interaction.reply({ content: '❌ Comando no encontrado.', flags: 64 });
         }
 
         try {
+            // Deferir antes de consultar la base y evitar traducir el chat privado mediante terceros.
+            if (command.guildOnly || command.data.name === 'ia') return await command.execute(interaction);
             const guildLang = interaction.guildId ? await getLanguage(interaction.guildId).catch(() => 'es') : 'es';
 
             if (interaction.commandName !== 'language') {

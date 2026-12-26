@@ -52,7 +52,9 @@ const ALL_COMMANDS = {
         { name: '/8ball',    usage: '/8ball pregunta:texto', desc: 'La bola mágica responde tu pregunta.' },
         { name: '/mood',     usage: '/mood energia:opción',  desc: 'Paleta de colores según tu estado de ánimo.' },
         { name: '/imagen',   usage: '/imagen',               desc: 'Efectos y filtros de imagen.' },
-        { name: '/ia',       usage: '/ia mensaje:texto',     desc: 'Chatea con la IA del bot.' },
+        { name: '/ia',       usage: '/ia pregunta:texto (modo) (privado) (nuevo) (archivo)', desc: 'Chat con contexto, código, imágenes y Wikipedia.' },
+        { name: '/aqui', usage: '/aqui (canal) (accion) (modo)', desc: 'Administra el canal de conversación.' },
+        { name: '/memoria', usage: '/memoria ensenar pregunta:texto respuesta:texto', desc: 'Enseña respuestas verificadas para este servidor.' },
     ],
     '⚙️ Utilidades': [
         { name: '/ping',        usage: '/ping',                     desc: 'Muestra la latencia del bot.' },
