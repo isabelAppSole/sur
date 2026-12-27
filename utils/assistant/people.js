@@ -64,6 +64,7 @@ async function people({ctx,question,session,state,memory,now,valid,search}) {
         });
         session.serverUserId=id;
         session.serverGuildId=ctx.guildId;
+        session.serverPersonUntil=now()+5*60000;
         return local('Guardé la ficha de **'+safe(alias)+'** solo para este servidor. Para quitarla di «borra la ficha de '+safe(alias)+'».');
     }
     if (/^(?:borra|olvida|elimina) (?:mi ficha|la ficha de .+)$/.test(q)) {
@@ -85,6 +86,7 @@ async function people({ctx,question,session,state,memory,now,valid,search}) {
         if (!m) return local(missing);
         session.serverUserId=id;
         session.serverGuildId=ctx.guildId;
+        session.serverPersonUntil=now()+5*60000;
         const saved=records.find(r=>r.id===id);
         const title=alias || saved?.alias || (shortName(m.displayName || '') ? m.displayName : m.user.username);
         if (extra!==undefined) return propose(m,title,extra);
@@ -97,6 +99,23 @@ async function people({ctx,question,session,state,memory,now,valid,search}) {
         return show(pending.id,pending.alias,question.replace(/^[^:]+:/,'').trim());
     if (/^(?:dato|actualiza|recuerda)\s*:/i.test(question) || q==='guardar')
         return local('No hay una ficha pendiente. Pregúntame primero por la persona.');
+    const follow = q.match(/^(?:y )?(?:que rol(?:es)? tiene|cual(?:es)? (?:es|son) su(?:s)? rol(?:es)?|dime su(?:s)? rol(?:es)?|cuando (?:entro|se unio)(?: al servidor)?|es (?:un )?bot|cual es su id|que permisos tiene)$/);
+    if (follow && session.serverGuildId===ctx.guildId && session.serverUserId && session.serverPersonUntil>now() && !state.paused) {
+        const m=await verify(guild,session.serverUserId);
+        if (!m) { delete session.serverUserId; return local(missing); }
+        session.serverPersonUntil=now()+5*60000;
+        if (pending?.stage==='detail') remember(pending);
+        const name=account(m);
+        if (/rol/.test(q)) {
+            const roles=[...m.roles.cache.values()].filter(r=>r.id!==guild.id).sort((a,b)=>b.position-a.position);
+            return local(name+(roles.length?' tiene '+roles.length+' rol(es): '+roles.slice(0,25).map(r=>safe(r.name)).join(', ')+(roles.length>25?'…':'')+'.':' no tiene roles adicionales a @everyone.'));
+        }
+        if (/cuando/.test(q)) return local(name+(m.joinedTimestamp?' se unió al servidor <t:'+Math.floor(m.joinedTimestamp/1000)+':D>.':' no tiene fecha de ingreso disponible.'));
+        if (/bot/.test(q)) return local(name+(m.user.bot?' es un bot.':' no es un bot.'));
+        if (/ id$/.test(q)) return local('El ID de '+name+' es '+m.id+'.');
+        return local('Los permisos de '+name+' dependen del canal. Puedo decirte sus roles.');
+    }
+    if (follow && !session.serverUserId && !pending && !/permisos/.test(q)) return local('¿De qué persona hablas? Dime su nombre o mención.');
     let identified=identity(question);
     if (!identified && pending?.stage==='identify') {
         const named=question.replace(/^(?:su nombre es |se llama )/i,'').replace(/,? y su id es /i,' id ').match(/^(.{1,40}?)\s+(?:es|tiene el id|con id|id)\s*:?\s*(.+)$/iu);
