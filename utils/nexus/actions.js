@@ -79,7 +79,20 @@ function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
         if (!ctx.guildId || ctx.voice || ctx.hasFile || !['auto','local'].includes(ctx.mode)) return null;
-        const plan = parse(question);
+        let plan = parse(question);
+        if (!plan) {
+            const raw = question.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu,'').replace(/[.!?]+$/,'');
+            const m = raw.match(/^(banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|desmutea|desmutear)\s+(?:a\s+)?(.+?)(\s+(?:durante|por)\s+.+)?$/iu);
+            if (m && !/[\r\n<>@]/.test(m[2])) {
+                const name = m[2].trim().toLowerCase();
+                if (!name || name.length > 100) throw new InputError('Indica el nombre exacto o menciona al usuario.');
+                const found = await ctx.guild.members.search({query:m[2].trim(),limit:100}).catch(()=>null);
+                if (!found) throw new InputError('No pude buscar miembros. Usa una mención.');
+                const matches = [...found.values()].filter(u=>[u.user.username,u.user.globalName,u.displayName].some(n=>n?.toLowerCase()===name));
+                if (matches.length!==1) throw new InputError(matches.length?'Hay varios miembros con ese nombre. Usa una mención.':'No encontré un miembro con ese nombre exacto. Usa una mención.');
+                plan = parse(m[1]+' <@'+matches[0].id+'>'+(m[3]||''));
+            }
+        }
         if (!plan) return null;
         const owner = ctx.user.id;
         let rate = limits.get(owner);
