@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 BASE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export OMP_NUM_THREADS=2
+export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export MALLOC_ARENA_MAX=2
