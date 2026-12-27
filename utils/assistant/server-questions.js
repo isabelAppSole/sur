@@ -16,7 +16,16 @@ const aliases = {
     llama:['llama','yama','llma'],
     cuando:['cuando','kuando','cundo'],
     creo:['creo','creoo','kreo'],
-    gente:['gente','jente','gent']
+    gente:['gente','jente','gent'],
+    usuarios:['usuarios','usarios','usuairos','usu','users','user'],
+    rol:['rol','roll','role'],
+    baneado:['baneado','vaneado','baniado','banneado','baneo'],
+    discord:['discord','discor','diskord','dsc'],
+    nombre:['nombre','nonbre','nomvre'],
+    igual:['igual','iguales','igul'],
+    entro:['entro','entró','enttro'],
+    veces:['veces','veses','vezes'],
+    cuanto:['cuanto','kuanto','cuato','cnto']
 };
 const dictionary = new Map();
 for (const [canonical, variants] of Object.entries(aliases)) {
@@ -35,12 +44,46 @@ function answer(ctx, question, session) {
     if (/^(?:no |ejecuta |usa |aplica |banea |expulsa |silencia )/.test(q)) return null;
     const guild = ctx.guild || ctx.client?.guilds?.cache?.get(ctx.guildId);
     if (!guild || !ctx.guildId || guild.id !== ctx.guildId) return null;
+    const userId = question.match(/<@!?(\d{17,20})>/)?.[1];
+    const roleId = question.match(/<@&(\d{17,20})>/)?.[1];
+    const target = userId ? guild.members.cache.get(userId) : ctx.member;
+    const result = text => ({text,kind:'datos del servidor'});
+    const full = guild.members.cache.size === guild.memberCount;
     const count = /\b(cuant[oa]s?|numero|cantidad|total)\b/.test(q);
     const server = /\b(servidor|server|aqui|guild|somos)\b/.test(q);
     const members = /\b(personas|miembros|usuarios|gente|integrantes|participantes)\b/.test(q);
     const follow = session.serverTopic === 'members' && /^(?:y )?(?:cuantos? )?(?:bots|humanos|personas reales)(?: hay)?$/.test(q);
     const bots = /\bbots\b/.test(q), humans = /\b(humanos|personas reales|sin bots)\b/.test(q);
-    const result = text => ({text,kind:'datos del servidor'});
+    if (count && /\b(baneado|baneos|ban|sanciones|expulsado|muteado)\b/.test(q)) {
+        return result('Para consultar sanciones usa /ia en privado con «consulta el historial de @usuario». Solo puedo mostrar sanciones registradas por Nexus y con permisos de moderación.');
+    }
+    if (count && (roleId || /\b(con (?:este |el |un )?rol|tienen (?:el )?rol)\b/.test(q))) {
+        if (!roleId) return result('Menciona el rol con @rol para identificarlo.');
+        const role = guild.roles.cache.get(roleId);
+        if (!role) return result('No encuentro ese rol.');
+        if (!full) return result('No tengo la lista completa de miembros para contar ese rol con exactitud.');
+        return result('Hay **'+role.members.size+' miembros** con el rol indicado.');
+    }
+    if (count && /\b(igual|mismo nombre|se llaman|nombre repetido)\b/.test(q)) {
+        if (!userId) return result('Menciona a la persona cuyo nombre quieres comparar.');
+        if (!target || !full) return result('No tengo suficientes datos de miembros para hacer esa comparación.');
+        const name = target.displayName.normalize('NFC').toLowerCase();
+        const total = guild.members.cache.filter(m=>m.displayName.normalize('NFC').toLowerCase()===name).size;
+        return result('Hay **'+total+' miembros** con ese mismo nombre visible, incluyendo a la persona mencionada.');
+    }
+    if (/\b(discord|cuenta)\b/.test(q) && /\b(cuando|antiguedad|hace cuanto|desde cuando|creo|creada)\b/.test(q)) {
+        if (!target?.user) return result('No encuentro a esa persona en mi caché.');
+        return result('La cuenta se creó <t:'+Math.floor(target.user.createdTimestamp/1000)+':R> (<t:'+Math.floor(target.user.createdTimestamp/1000)+':D>).');
+    }
+    if (/\b(entro|ingreso|unio|llego|hace cuanto|desde cuando)\b/.test(q) && /\b(servidor|aqui)\b/.test(q)) {
+        if (!target?.joinedTimestamp) return result('No tengo la fecha de ingreso de esa persona.');
+        return result('Ingresó al servidor <t:'+Math.floor(target.joinedTimestamp/1000)+':R>.');
+    }
+    if (/\b(que roles|cuales roles|roles tiene|roles tengo)\b/.test(q)) {
+        if (!target?.roles) return result('No encuentro a esa persona.');
+        const roles = target.roles.cache.filter(r=>r.id!==guild.id);
+        return result('Roles: '+(roles.map(r=>r.name.replace(/[@<>]/g,'')).slice(0,30).join(', ') || 'ninguno adicional')+'.');
+    }
     if ((count && (members || bots || humans || /\bsomos\b/.test(q)) && (server || /\bhay\b/.test(q))) || follow) {
         session.serverTopic = 'members';
         const total = guild.memberCount;
