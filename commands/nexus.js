@@ -1,3 +1,4 @@
+const neural = require('../utils/assistant/neural');
 const { SlashCommandBuilder, ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { InputError, store, norm } = require('../utils/assistant/store');
 const { engine } = require('../utils/assistant/engine');
@@ -5,6 +6,7 @@ const { profiles, tones, lengths, settings, renderProfile } = require('../utils/
 const { diagnostics, verification } = require('../utils/nexus/platform');
 const { applySettings } = require('../utils/nexus/panel');
 const { enabled } = require('../utils/ai');
+const { databaseMessage } = require('../utils/postgres');
 
 const named = (o,name,description) => o.setName(name).setDescription(description);
 const choices = items => Object.keys(items).map(value=>({name:value[0].toUpperCase()+value.slice(1),value}));
@@ -101,12 +103,25 @@ async function respond(i) {
         engine.clearUser(guild,user);
         return result;
     }
-    const state = await store.get(guild), cfg = settings(state);
+    let state;
+    try { state = await store.get(guild); }
+    catch (err) {
+        const reason = err instanceof InputError ? err.message : databaseMessage(err);
+        if (action !== 'estado') throw new InputError(reason);
+        return ['**Nexus · Solo texto local**', store.storage + ' · ' + reason,
+            'Modelo neuronal local · ' + neural.status(),
+            'El chat conserva cálculos y ayuda local. La nube queda pausada hasta poder leer los ajustes.',
+            'Prueba `/ia pregunta:2+2 modo:Local`.'].join('\n');
+    }
+    const cfg = settings(state);
     if (action === 'estado') {
         return ['**Soledad Nexus** · ' + await verification(i.client), diagnostics(i.client),
             'Datos · ' + store.storage + ' · Memoria ' + (state.paused ? 'pausada' : 'activa'),
+            'Modelo neuronal local · ' + neural.status(),
             'Tono · ' + cfg.tone + ' · Extensión · ' + cfg.length,
-            'Groq en Nexus · ' + (enabled() && cfg.cloud ? 'habilitado' : 'desactivado'),
+            'Groq · ' + (!cfg.cloud ? 'desactivado en el servidor' : process.env.IA_LOCAL_ONLY === 'true'
+                ? 'desactivado por IA_LOCAL_ONLY' : enabled() ? 'clave configurada · prueba /ia en modo Estudio'
+                    : 'falta GROQ_API_KEY en Entorno'),
             'Acciones · ' + (cfg.actions ? 'sí' : 'no') + ' · Voz · ' + (cfg.voice ? 'sí' : 'no'),
             'Panel · ' + (i.client.nexusPanel ? 'disponible' : 'sin configurar') + ' · Alertas · ' + (state.guard ? 'activadas' : 'desactivadas')].join('\n');
     }

@@ -91,7 +91,8 @@ Estos dos comandos requieren **Administrar servidor**. Se registran al arrancar 
 | `NEXUS_DISABLE_INTENTS` | Excluye accesos opcionales al iniciar. Ejemplo `GuildPresences,GuildMembers,MessageContent`. |
 | `IA_LOCAL_ONLY=true` | Deshabilita Groq en el cliente compartido y Wikipedia en el chat. Otros comandos independientes como `/buscar` pueden seguir usando Internet. |
 | `IA_LIBRARY_PATH` | Archivo JSONL de conocimiento público para todos los servidores. Carga hasta 10 000 entradas y busca por título. Reinicia para recargarlo. |
-| `IA_DATA_DIR` | Carpeta de archivos por servidor si no existe `DATABASE_URL`. Por defecto `data/ia/`. Usa una sola instancia en este modo. |
+| `IA_STORAGE` | `auto` elige el almacenamiento de Nexus al arrancar. `local` usa archivos para Nexus aunque haya `DATABASE_URL`. `postgres` con `DATABASE_URL` exige PostgreSQL. Esta opción es independiente de `IA_LOCAL_ONLY`. |
+| `IA_DATA_DIR` | Directorio persistente de Nexus para archivos locales. Por defecto `data/ia/`. Usa una sola instancia en este modo. |
 
 Cada línea de la biblioteca usa este formato. El campo `source` es opcional.
 
@@ -99,11 +100,23 @@ Cada línea de la biblioteca usa este formato. El campo `source` es opcional.
 {"title":"Taller de robótica","text":"El taller se reúne en el aula azul los jueves."}
 ```
 
+## Comprobar el arranque en Bot-Hosting
+
+1. Actualiza desde la rama `main` y usa Node.js 24 con instalación de dependencias habilitada. El archivo inicial es `index.js`. Si la instalación anterior quedó incompleta, usa `npm ci --include=optional` antes de `npm start`. El motor de imágenes se carga cuando se solicita una tarjeta.
+2. Comprueba `/nexus estado`. Verás el almacén activo y si se ha configurado una clave. Una clave configurada puede haber caducado o carecer de acceso al modelo.
+3. Prueba `/ia pregunta:2+2 modo:Local` y después `/ia pregunta:Explica cómo se forma un arcoíris modo:Estudio`. La primera respuesta debe indicar 4 y la segunda debe indicar Groq si la nube está habilitada y el proveedor responde.
+
+Si PostgreSQL devuelve `42501`, comprueba la base y el rol seleccionados al copiar la conexión de Neon. Usa un rol autorizado para las tablas de Soledad. La inicialización de las tablas del bot se realiza en una transacción. En una base vacía que permite crear esquemas y mantiene la ruta predeterminada `"$user", public`, el bot puede crear el esquema del propio rol si no puede escribir en `public`. El arranque no concede permisos.
+
+En `auto`, si PostgreSQL confirma que no hay tabla `soledad_ia` y deniega crearla, Nexus usa el disco y deja la marca `.memoria-local` en el directorio de datos. Conserva el directorio completo al actualizar. Si hay una tabla que no se puede leer o falla la conexión, el chat limita las respuestas a texto local sin memoria ni envíos a Groq. La economía y la moderación que usan PostgreSQL siguen necesitando acceso a sus tablas.
+
+Cambiar de almacén no migra los datos. Antes de hacerlo, respalda los perfiles, lecciones y ajustes del servidor. Para volver a PostgreSQL después de usar disco, configura `IA_STORAGE=postgres` con una conexión válida una vez transferidos y revisados los datos.
+
 ## Datos y límites
 
 - **Privado** controla quién ve la respuesta en Discord. **Local** controla el envío al modelo. Combínalos para trabajar con texto de forma privada sin Groq. El bot sigue usando Discord para recibir y entregar los mensajes y descargar los adjuntos.
 - El contexto se guarda en RAM por servidor, canal, usuario y visibilidad. El modo local tiene su propia sesión. Se conservan hasta seis intercambios abreviados del modelo durante 30 minutos de inactividad. Se borran al reiniciar. Olvidar el chat no elimina mensajes ya publicados.
-- La memoria persistente contiene el canal elegido y hasta 500 preguntas y respuestas enseñadas por servidor. Se usa la tabla `soledad_ia` de PostgreSQL o, en ausencia de conexión configurada, archivos locales. Las lecciones se consultan localmente. El bot no entrena un modelo con los mensajes.
+- La memoria persistente contiene el canal elegido y hasta 500 preguntas y respuestas enseñadas por servidor. Se usa la tabla `soledad_ia` de PostgreSQL o los archivos locales según el modo de almacenamiento. Las lecciones se consultan localmente. El bot no entrena un modelo con los mensajes.
 - Los perfiles voluntarios se guardan por servidor y usuario hasta su eliminación. Incluyen la fecha de aceptación, preferencias, valoraciones y hasta 30 correcciones. `/memoria pausar` suspende el uso de perfiles. `/memoria borrar` conserva los perfiles personales. `/nexus olvidar confirmar:true` elimina tu perfil y contexto de Nexus de ese servidor, sin borrar mensajes de Discord ni respuestas compartidas.
 - La configuración del servidor conserva el canal de alertas y las preferencias de Nexus. Los contadores de detección y huellas de mensajes para alertas son temporales y se limpian en memoria. El equipo del servidor gestiona la conservación de los avisos ya publicados en Discord.
 - Se aceptan PNG, JPEG y WebP de hasta 2 MiB y archivos de texto UTF-8 de hasta 24 000 bytes. Al consultar con Groq, la pregunta, el historial reciente del modelo y el adjunto actual se envían al proveedor. Los adjuntos no se guardan en la memoria de conversación. Oculta credenciales y datos personales antes de enviar documentos o capturas.

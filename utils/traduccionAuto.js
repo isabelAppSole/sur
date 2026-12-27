@@ -3,17 +3,6 @@ const { generateAIMessage } = require('./ai');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-// ── TABLA ─────────────────────────────────────────────────────────────────────
-pool.query(`
-    CREATE TABLE IF NOT EXISTS traduccion_config (
-        guild_id    VARCHAR(255),
-        channel_id  VARCHAR(255),
-        target_lang VARCHAR(10) DEFAULT 'es',
-        enabled     BOOLEAN DEFAULT true,
-        PRIMARY KEY (guild_id, channel_id)
-    )
-`).catch(err => console.error('Error creando traduccion_config:', err.message));
-
 // ── CACHÉ en memoria para no consultar la BD en cada mensaje ─────────────────
 // guild_id → Map(channel_id → { target_lang, enabled })
 const configCache = new Map();

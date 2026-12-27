@@ -3,39 +3,6 @@ const { generateAIMessage } = require('./ai');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-// ── TABLAS ────────────────────────────────────────────────────────────────────
-pool.query(`
-    CREATE TABLE IF NOT EXISTS automod_settings (
-        guild_id       VARCHAR(255) PRIMARY KEY,
-        enabled        BOOLEAN DEFAULT true,
-        log_channel_id VARCHAR(255) DEFAULT NULL,
-        discord_rule_id TEXT DEFAULT NULL
-    )
-`).catch(err => console.error('Error creando automod_settings:', err.message));
-
-pool.query(`ALTER TABLE automod_settings ADD COLUMN IF NOT EXISTS log_channel_id VARCHAR(255) DEFAULT NULL`).catch(() => {});
-pool.query(`ALTER TABLE automod_settings ADD COLUMN IF NOT EXISTS discord_rule_id TEXT DEFAULT NULL`).catch(() => {});
-
-pool.query(`
-    CREATE TABLE IF NOT EXISTS automod_infractions (
-        guild_id         VARCHAR(255),
-        user_id          VARCHAR(255),
-        count            INTEGER DEFAULT 0,
-        last_infraction  TIMESTAMP DEFAULT NOW(),
-        PRIMARY KEY (guild_id, user_id)
-    )
-`).catch(err => console.error('Error creando automod_infractions:', err.message));
-
-pool.query(`
-    CREATE TABLE IF NOT EXISTS automod_rules (
-        guild_id    VARCHAR(255),
-        infractions INTEGER,
-        action      VARCHAR(50),
-        duration    INTEGER DEFAULT 0,
-        PRIMARY KEY (guild_id, infractions)
-    )
-`).catch(err => console.error('Error creando automod_rules:', err.message));
-
 // ── LISTA DE MALAS PALABRAS ────────────────────────────────────────────────────
 const BAD_WORDS = [
     // ── ESPAÑOL ──

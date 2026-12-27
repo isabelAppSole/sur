@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js tests/*.test.js"
   },
   "keywords": [
     "discord",
@@ -18,8 +18,8 @@
     "@discordjs/voice": "^0.19.2",
     "@distube/ytdl-core": "^4.16.12",
     "@jimp/custom": "^0.22.12",
+    "@napi-rs/canvas": "^1.2.1",
     "axios": "^1.14.0",
-    "canvas": "^3.2.3",
     "discord.js": "^14.26.2",
     "dotenv": "^17.4.0",
     "drizzle-zod": "^0.8.3",

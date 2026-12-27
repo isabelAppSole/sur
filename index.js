@@ -5,72 +5,14 @@ const { Client, Collection } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
 const config = require("./config");
-const { Client: PgClient } = require("pg");
-
-async function initDatabase() {
-    const db = new PgClient({ connectionString: process.env.DATABASE_URL });
-    await db.connect();
-    try {
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS economy (
-                user_id VARCHAR(30) PRIMARY KEY,
-                balance INTEGER NOT NULL DEFAULT 0,
-                last_daily TIMESTAMP,
-                last_work TIMESTAMP,
-                bio TEXT,
-                premium_until TIMESTAMP
-            )
-        `);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS bio TEXT`);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS premium_until TIMESTAMP`);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS last_work TIMESTAMP`);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS solecoins_diamante INTEGER DEFAULT 0`);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS solecoins_ultra INTEGER DEFAULT 0`);
-        await db.query(`ALTER TABLE economy ADD COLUMN IF NOT EXISTS last_horoscopo DATE`);
-        await db.query(`
-            INSERT INTO economy (user_id, balance, solecoins_diamante, solecoins_ultra)
-            VALUES ('738425516155076629', 2147483647, 2147483647, 2147483647)
-            ON CONFLICT (user_id) DO UPDATE SET
-                balance = 2147483647,
-                solecoins_diamante = 2147483647,
-                solecoins_ultra = 2147483647
-        `);
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS server_ads (
-                id SERIAL PRIMARY KEY,
-                user_id VARCHAR(30) NOT NULL,
-                server_name VARCHAR(100),
-                description TEXT,
-                invite_url TEXT NOT NULL,
-                expires_at TIMESTAMP,
-                created_at TIMESTAMP DEFAULT NOW()
-            )
-        `);
-        await db.query(`
-            CREATE TABLE IF NOT EXISTS guild_settings (
-                guild_id VARCHAR(30) PRIMARY KEY,
-                language VARCHAR(10) NOT NULL DEFAULT 'es',
-                created_at TIMESTAMP DEFAULT NOW(),
-                updated_at TIMESTAMP DEFAULT NOW()
-            )
-        `);
-        console.log("✅ Base de datos inicializada correctamente.");
-    } catch (err) {
-        console.error("❌ Error al inicializar la base de datos:", err.message);
-    } finally {
-        await db.end();
-    }
-}
-
-if (process.env.DATABASE_URL) {
-    initDatabase().catch(() => console.warn('No se pudo iniciar PostgreSQL. Revisa DATABASE_URL.'));
-} else {
-    console.warn('Sin DATABASE_URL. La IA usará almacenamiento local. Otras funciones del bot necesitan PostgreSQL.');
-}
-
+const { prepareDatabase } = require('./utils/postgres');
 const { startupIntents } = require('./utils/nexus/platform');
 async function start() {
-    const client = new Client({ intents: await startupIntents(config.token) });
+    const [intents] = await Promise.all([startupIntents(config.token), prepareDatabase()]);
+    const { store } = require('./utils/assistant/store');
+    await store.ensure().then(() => console.log('Nexus · Memoria en ' + store.storage))
+        .catch(() => console.warn('Nexus · Memoria inaccesible. Consulta /nexus estado. El chat local sigue disponible.'));
+    const client = new Client({ intents });
     client.commands = new Collection();
 
     const commandsPath = path.join(__dirname, "commands");
@@ -108,6 +50,8 @@ async function start() {
 }
 process.on('unhandledRejection', e => console.error('Error no manejado', e?.code || e?.name || 'desconocido'));
 start().catch(err => {
-    console.error('Error de inicio de Soledad', err.code || err.name);
+    const missing = err.code === 'MODULE_NOT_FOUND' && err.message?.match(/^Cannot find module '([a-zA-Z0-9_@./-]+)'/);
+    if (missing) console.error('Falta el módulo', missing[1], '· Ejecuta npm ci --include=optional e inicia otra vez.');
+    else console.error('Error de inicio de Soledad', err.code || err.name);
     process.exitCode = 1;
 });

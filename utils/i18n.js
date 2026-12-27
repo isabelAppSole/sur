@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { EmbedBuilder } = require('discord.js');
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max:3, connectionTimeoutMillis:1500, query_timeout:1500 });
+pool.on('error',()=>console.warn('Idioma · Conexión a PostgreSQL interrumpida.'));
 
 const translationsPath = path.join(__dirname, '..', 'locales', 'translations.json');
 

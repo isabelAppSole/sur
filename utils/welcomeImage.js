@@ -1,11 +1,6 @@
-const { createCanvas, loadImage } = require('canvas');
+const { createCanvas, loadImage } = require('./graphics');
 const axios = require('axios');
-const path  = require('path');
 const fs    = require('fs');
-const { registerFont } = require('canvas');
-
-registerFont(path.join(__dirname, '../fonts/NotoSans-Regular.ttf'), { family: 'NotoSans' });
-registerFont(path.join(__dirname, '../fonts/NotoSans-Bold.ttf'),    { family: 'NotoSans', weight: 'bold' });
 
 const W = 800;
 const H = 280;

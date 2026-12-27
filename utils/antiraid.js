@@ -2,18 +2,6 @@ const { Pool } = require('pg');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-// ── TABLAS ────────────────────────────────────────────────────────────────────
-pool.query(`
-    CREATE TABLE IF NOT EXISTS antiraid_config (
-        guild_id        VARCHAR(255) PRIMARY KEY,
-        enabled         BOOLEAN DEFAULT false,
-        threshold       INTEGER DEFAULT 5,
-        timewindow      INTEGER DEFAULT 10,
-        action          VARCHAR(50) DEFAULT 'kick',
-        log_channel_id  VARCHAR(255) DEFAULT NULL
-    )
-`).catch(err => console.error('Error creando antiraid_config:', err.message));
-
 // ── CACHÉ EN MEMORIA (rastrea entradas recientes por servidor) ─────────────────
 // guild_id → [timestamps de entrada]
 const joinCache = new Map();

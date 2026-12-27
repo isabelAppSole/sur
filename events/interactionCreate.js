@@ -486,8 +486,6 @@ module.exports = {
         // ===============================
         if (!interaction.isChatInputCommand()) return;
 
-        if (Date.now() - interaction.createdTimestamp > 2500) return;
-
         console.log(`📋 Comando recibido: /${interaction.commandName}`);
 
         const command = interaction.client.commands.get(interaction.commandName)

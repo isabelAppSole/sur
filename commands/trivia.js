@@ -10,21 +10,6 @@ const https = require('https');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-async function initTriviaDB() {
-    await pool.query(`
-        CREATE TABLE IF NOT EXISTS trivia_stats (
-            user_id VARCHAR(30) NOT NULL,
-            guild_id VARCHAR(30) NOT NULL,
-            points INTEGER DEFAULT 0,
-            correct INTEGER DEFAULT 0,
-            total INTEGER DEFAULT 0,
-            games_played INTEGER DEFAULT 0,
-            PRIMARY KEY (user_id, guild_id)
-        )
-    `);
-}
-initTriviaDB().catch(console.error);
-
 async function addPoints(userId, guildId, pts, correct, total) {
     await pool.query(`
         INSERT INTO trivia_stats (user_id, guild_id, points, correct, total, games_played)

@@ -1,4 +1,4 @@
-const { createCanvas, loadImage } = require('canvas');
+const { createCanvas, loadImage } = require('./graphics');
 const axios = require('axios');
 const path = require('path');
 

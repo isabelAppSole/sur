@@ -26,15 +26,42 @@ function teach(state, question, answer) {
     return old < 0 ? 'Guardé la respuesta para este servidor.' : 'Actualicé esa respuesta.';
 }
 
-// Con DATABASE_URL se usa exclusivamente PostgreSQL. Un fallo de lectura nunca
-// autoriza abrir un canal ni sobreescribir la configuración con un estado vacío.
-function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dirname, '../../data/ia') } = {}) {
+// La elección se hace una sola vez. Una caída de una memoria existente nunca
+// debe habilitar la nube, abrir un canal ni reescribir sus datos en otro lugar.
+function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dirname, '../../data/ia'), autoLocal = false } = {}) {
     const cache = new Map(), pending = new Map();
     let ready;
+    async function initialize() {
+        if (!pool) return;
+        const marker = path.join(folder, '.memoria-local');
+        if (autoLocal) {
+            try {
+                await fs.access(marker);
+                pool = null;
+                return;
+            } catch (err) { if (err.code !== 'ENOENT') throw err; }
+        }
+        // Si la tabla ya existe, el rol de ejecución no necesita permiso CREATE.
+        const { rows } = await pool.query(`SELECT to_regclass('soledad_ia') IS NOT NULL AS visible,
+            EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE relname = 'soledad_ia') AS present`);
+        if (rows[0]?.visible) return;
+        if (rows[0]?.present !== false) throw new InputError('La memoria existente no es accesible. Revisa el rol y el esquema de PostgreSQL.');
+        try {
+            await pool.query(`CREATE TABLE IF NOT EXISTS soledad_ia (
+                guild_id TEXT PRIMARY KEY, state JSONB NOT NULL, revision BIGINT NOT NULL DEFAULT 1
+            )`);
+        } catch (err) {
+            if (!autoLocal || !['42501','3F000'].includes(err.code)) throw err;
+            const check = await pool.query("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE relname = 'soledad_ia') AS present");
+            if (check.rows[0]?.present !== false) throw err;
+            await fs.mkdir(folder,{recursive:true,mode:0o700});
+            await fs.writeFile(marker,'Nexus usa archivos locales. Consulta README.md antes de cambiar de almacenamiento.\n',{mode:0o600});
+            pool = null;
+            console.warn('Nexus · PostgreSQL impidió crear una memoria nueva. Usaré disco local. Conserva data/ia al actualizar.');
+        }
+    }
     function ensure() {
-        return ready ??= pool.query(`CREATE TABLE IF NOT EXISTS soledad_ia (
-            guild_id TEXT PRIMARY KEY, state JSONB NOT NULL, revision BIGINT NOT NULL DEFAULT 1
-        )`).catch(error => { ready = null; throw error; });
+        return ready ??= initialize().catch(error => { ready = null; throw error; });
     }
     function file(id) {
         if (!/^(?:\d{1,22}|p_\d{1,22}_\d{1,22})$/.test(id)) throw new InputError('Identificador incorrecto.');
@@ -45,8 +72,8 @@ function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dir
         cache.set(id, { state, expires: Date.now() + 30000 });
     }
     async function load(id) {
+        await ensure();
         if (pool) {
-            await ensure();
             const { rows } = await pool.query('SELECT state, revision FROM soledad_ia WHERE guild_id = $1', [id]);
             return rows[0] || { state: empty(), revision: 0 };
         }
@@ -96,8 +123,8 @@ function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dir
     function removeProfile(id) {
         if (!/^p_\d{1,22}_\d{1,22}$/.test(id)) throw new InputError('Perfil incorrecto.');
         return serialize(id, async () => {
+            await ensure();
             if (pool) {
-                await ensure();
                 await pool.query('DELETE FROM soledad_ia WHERE guild_id=$1', [id]);
             } else {
                 await fs.rm(file(id), { force: true });
@@ -107,13 +134,14 @@ function createStore({ pool, folder = process.env.IA_DATA_DIR || path.join(__dir
             remember(id, empty());
         });
     }
-    return { get, update, removeProfile, storage: pool ? 'PostgreSQL' : 'disco local' };
+    return { get, update, removeProfile, ensure, get storage() { return pool ? 'PostgreSQL' : 'disco local'; } };
 }
 
 let pool;
-if (process.env.DATABASE_URL) {
+if (process.env.DATABASE_URL && process.env.IA_STORAGE !== 'local') {
     const { Pool } = require('pg');
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, connectionTimeoutMillis: 3000, query_timeout: 5000 });
     pool.on('error', () => console.warn('IA · Conexión a la memoria interrumpida.'));
 }
-module.exports = { store: createStore({ pool }), createStore, teach, norm, sensitive, InputError };
+module.exports = { store: createStore({ pool, autoLocal:!process.env.IA_STORAGE || process.env.IA_STORAGE === 'auto' }),
+    createStore, teach, norm, sensitive, InputError };

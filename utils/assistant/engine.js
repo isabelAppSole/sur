@@ -184,6 +184,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
                 if (generated && !sensitive(generated)) return {text:generated, kind:'modelo neuronal local'};
             }
             if (attachment) throw new InputError('Para analizar adjuntos se necesita Groq y un modo que permita la nube.');
+            if (state.unavailable) return { text:'No tengo ese tema en la biblioteca local. No pude leer los ajustes del servidor y he pausado los envíos a Groq. Consulta `/nexus estado`.', kind:'local' };
             return { text: 'No encontré una respuesta local. Puedo ayudarte con los comandos, operaciones y temas de mi biblioteca. La administración puede enseñarme esta respuesta con `/memoria ensenar`.' +
                 (localOnly ? '' : ' Para preguntas abiertas falta configurar Groq.'), kind: 'local' };
         }
@@ -194,7 +195,12 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             if (text && !sensitive(text)) return { text, kind: 'Groq' };
         } catch (err) {
             if (err.status === 429) throw new InputError('Groq alcanzó su límite temporal. Prueba el modo local o espera un minuto.');
-            if ([401, 403, 404].includes(err.status)) throw new InputError('Revisa la clave y el acceso al modelo en Groq. El modo local sigue disponible.');
+            if (err.status === 401) throw new InputError('Groq rechazó la clave (401). Comprueba GROQ_API_KEY en el alojamiento.');
+            if (err.status === 403) throw new InputError('Groq denegó el acceso (403). Revisa los permisos de tu proyecto.');
+            if (err.status === 404) throw new InputError('Groq no encontró el modelo (404). Comprueba el nombre del modelo en Entorno.');
+            if (err.status === 400 || err.status === 413) throw new InputError('Groq rechazó la consulta. Prueba una pregunta más corta, sin adjuntos y con nuevo:true.');
+            if (err.status >= 500) throw new InputError('El servicio de Groq no está disponible en este momento. Prueba en modo Local.');
+            if (err.name?.startsWith('APIConnection')) throw new InputError('No pude conectar con Groq desde el alojamiento. Comprueba la red o usa Local.');
         }
         throw new InputError('No pude obtener una respuesta de Groq. Prueba otra vez o cambia al modo local.');
     }
@@ -212,22 +218,26 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
         busy.set(key, pending);
         try {
             let state;
-            let degraded = false;
-            try { state = await memory.get(ctx.guildId); }
-            catch (err) {
-                console.warn('IA storage:', err.code || err.name);
-                degraded = true;
-                state = { paused: true, lessons: [], nexus: { cloud: false } };
+            try {
+                state = await memory.get(ctx.guildId);
+            } catch {
+                // Sin conocer la política del servidor nunca enviar la pregunta a un proveedor.
+                if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
+                sessions.delete(key);
+                if (ctx.voice || request.attachment?.image || ctx.mode === 'wiki')
+                    throw new InputError('No pude verificar la configuración de memoria. Usa texto local o consulta `/nexus estado`.');
+                const local = await respond({...ctx,mode:'local'}, {...request,question}, {history:[]}, {paused:true,lessons:[],unavailable:true});
+                if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
+                return {...local,kind:'Local sin memoria · Revisa `/nexus estado`'};
             }
             if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
             const s = { history: [], ...(!state.paused && !request.reset && current(ctx)) };
             if (!state.paused && personal && ctx.guildId) {
                 try { s.profile = await personal.read(ctx.guildId, ctx.user.id); }
-                catch (err) { console.warn('IA profile:', err.code || err.name); }
+                catch { console.warn('IA · Perfil temporalmente inaccesible.'); }
             }
             if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
-            const result = await respond(degraded ? { ...ctx, mode: 'local' } : ctx, { ...request, question }, s, state);
-            if (degraded) result.text += '\n\n⚠️ Memoria no disponible; respuesta local sin acceso a Groq.';
+            const result = await respond(ctx, { ...request, question }, s, state);
             s.canCorrect = !!s.profile;
             s.question = s.canCorrect && !request.attachment && !ctx.voice && question.length <= 180 ? question : '';
             delete s.profile;
