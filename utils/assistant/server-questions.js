@@ -24,7 +24,15 @@ const aliases = {
     igual:['igual','iguales','igul'],
     entro:['entro','entró','enttro'],
     veces:['veces','veses','vezes'],
-    cuanto:['cuanto','kuanto','cuato','cnto']
+    cuanto:['cuanto','kuanto','cuato','cnto'],
+    permisos:['permisos','permizos','perms','permiso'],
+    propietario:['propietario','propietaro','owner'],
+    dueno:['dueno','dueñio','duenio'],
+    llamada:['llamada','yam ada','llamda','llamadas','call'],
+    conectados:['conectados','conetados','conectad os','online'],
+    ingreso:['ingreso','ingrezo','ingres o'],
+    experiencia:['experiencia','experiensia','xp'],
+    nivel:['nivel','nibel','lvl','level']
 };
 const dictionary = new Map();
 for (const [canonical, variants] of Object.entries(aliases)) {
@@ -73,7 +81,12 @@ function answer(ctx, question, session, state = {}) {
             if (roles.size===1) roleId=roles.first().id;
         }
     }
-    const personalQuery = /\b(discord|cuenta|entro|ingreso|unio|llego|roles tiene|roles tengo|cuantos roles|se llaman|mismo nombre|baneado|hace cuanto|desde cuando|permisos|nivel|experiencia|mensajes|muteado|expulsado)\b/.test(q);
+    if (/^(?:quien es (?:el )?(?:dueno|propietario)|quien creo) (?:de )?(?:este |el )?servidor$/.test(q)) {
+        const owner = guild.members.cache.get(guild.ownerId);
+        return reply(owner ? 'El propietario es '+owner.user.username.replace(/[@<>]/g,'')+'.' : 'El ID del propietario es '+guild.ownerId+'.');
+    }
+    if (/^(?:cual es (?:el )?id|id) (?:de )?(?:este |el )?servidor$/.test(q)) return reply('ID del servidor: '+guild.id);
+    const personalQuery = /\b(discord|cuenta|entro|ingreso|unio|llego|roles tiene|roles tengo|cuantos roles|se llaman|mismo nombre|baneado|hace cuanto|desde cuando|permisos|nivel|experiencia|mensajes|muteado|expulsado|es bot|id de|nombre de usuario)\b/.test(q);
     if (!userId && personalQuery) {
         const clean = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
         const original = clean(question).replace(/[¿?¡!]/g,' ');
@@ -100,6 +113,9 @@ function answer(ctx, question, session, state = {}) {
     const target = userId ? guild.members.cache.get(userId) : ctx.member;
     if (userId && !target) return reply('No encuentro ese usuario entre los miembros disponibles del servidor.');
     if (userId && target) session.serverUserId = userId;
+    if (userId && /\bes bot\b/.test(q)) return reply(target.user.bot ? 'Es una cuenta de bot.' : 'Es una cuenta de usuario, no un bot.');
+    if (userId && /\b(id de|identificador de)\b/.test(q)) return reply('ID del usuario: '+target.id);
+    if (userId && /\bnombre de usuario\b/.test(q)) return reply('Nombre de cuenta: '+target.user.username.replace(/[@<>]/g,'')+'.');
     const result = text => ({text,kind:'datos del servidor'});
     const full = guild.members.cache.size === guild.memberCount;
     const count = /\b(cuant[oa]s?|numero|cantidad|total)\b/.test(q);
