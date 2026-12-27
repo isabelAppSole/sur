@@ -64,6 +64,20 @@ module.exports = {
             console.error('❌ Error general de registro:', error);
         }
 
+        // Registrar Guardian directamente en el servidor del canal de seguridad.
+        try {
+            const channel = await client.channels.fetch('1586866983448608969');
+            const guardian = client.commands.get('guardianblacklist');
+            if (!channel?.guild || !guardian) throw new Error('Canal o comando Guardian no disponible');
+            const existing = await channel.guild.commands.fetch();
+            const current = existing.find(c => c.name === guardian.data.name && c.type === 1);
+            if (current) await current.edit(guardian.data.toJSON());
+            else await channel.guild.commands.create(guardian.data.toJSON());
+            console.log('Guardian: comando registrado en servidor de seguridad');
+        } catch (error) {
+            console.error('Guardian: error de registro local:', error.message);
+        }
+
         const { registerGuild } = require('../utils/assistant/register');
         await Promise.allSettled(client.guilds.cache.map(guild => registerGuild(guild)));
 
