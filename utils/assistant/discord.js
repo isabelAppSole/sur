@@ -56,7 +56,7 @@ function controls(result, ctx) {
     }
     if (result.command) add('Ver permisos', 'permissions', ButtonStyle.Primary);
     add('Olvidar chat', 'clear');
-    if (!ctx.guildId) return [row];
+    if (!ctx.guildId || result.person) return [row];
     const feedback = new ActionRowBuilder();
     for (const [label, op] of [['Útil','useful'],['Más breve','breve'],['Más detalle','amplia'],['Corregir','correct'],['Escuchar','listen']]) {
         feedback.addComponents(new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Secondary)
@@ -190,7 +190,7 @@ async function correction(i) {
     } catch (err) { return i.editReply(failure(err)); }
 }
 
-function route(message, config, continuation = false) {
+function route(message, config, continuation = false, identifying = false) {
     const raw = message.content.trim();
     if (!raw || message.webhookId || message.author.bot || !message.guildId || message.mentions.everyone ||
         message.system || raw.startsWith('/')) return null;
@@ -203,7 +203,8 @@ function route(message, config, continuation = false) {
 
     const replyToBot = message.mentions.repliedUser?.id === message.client.user.id;
     if (!direct && !active && !(continuation && replyToBot && message.reference?.messageId)) return null;
-    if (!direct && !replyToBot && message.mentions.users.size && !/^(?:dame|abraza|abrazo|hug|avatar|muestra|dale)/i.test(question)) return null;
+    const memberQuestion = /^(?:(?:oye|hey|hola|sole|soledad)[ ,]+)*(?:¿?(?:qui[eé]n|qn|qien|kien|kn) (?:es|ez)|conoces a|qu[eé] sabes de)\s+<@!?\d{17,20}>/iu.test(question);
+    if (!direct && !replyToBot && !memberQuestion && !(identifying && /^(?:(?:.{1,40} )?es )?<@!?\d{17,20}>/i.test(question)) && message.mentions.users.size && !/^(?:dame|abraza|abrazo|hug|avatar|muestra|dale)/i.test(question)) return null;
     if (!direct && message.reference?.messageId && !replyToBot) return null;
     const text = question.replace(/^(?:ia|ai)\s+/i, '').trim();
     if (!text || (!direct && /^[!.$#?]/.test(text))) return null;
@@ -216,7 +217,10 @@ async function handleMessage(message) {
     if (!cfg) return false;
     // Las respuestas fuera del canal configurado siguen siendo locales.
     const last = engine.current({guildId: message.guildId, channelId: message.channelId, user:message.author, mode:'local'});
-    const request = route(message, cfg.channel, !!last?.replyId && last.replyId === message.reference?.messageId);
+    const activeSession = cfg.channel?.mode === 'auto'
+        ? engine.current({guildId:message.guildId,channelId:message.channelId,user:message.author,mode:'auto'}) : last;
+    const identifying = ['identify','choice'].includes(activeSession?.person?.stage) && activeSession.person.until > Date.now();
+    const request = route(message, cfg.channel, !!last?.replyId && last.replyId === message.reference?.messageId, identifying);
     if (!request) return false;
     const ctx = { client: message.client, guild: message.guild, guildId: message.guildId, channelId: message.channelId,
         member:message.member, channel:message.channel,

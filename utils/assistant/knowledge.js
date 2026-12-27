@@ -103,7 +103,7 @@ base.push(...[
 ].map(([title,text])=>({title,text})));
 let library;
 async function readLibrary() {
-    const rows = [...base];
+    const rows = [...base, ...require('./topics')];
     if (process.env.IA_LIBRARY_PATH) {
         const { open } = require('node:fs/promises');
         const file = await open(process.env.IA_LIBRARY_PATH, 'r');
@@ -122,21 +122,35 @@ async function readLibrary() {
     return rows;
 }
 
-async function localLookup(question) {
+async function localLookup(question, expand = false) {
     if (question.length > 180) return null;
-    const target = terms(question);
+    const target = terms(norm(question).replace(/^(?:oye |porfa |plis )*(?:q|ke|k|que) (?:es|ez|son) /,'').replace(/ (?:plis|porfa)$/,''));
     if (!target.size || target.size > 10) return null;
     library ??= readLibrary().catch(() => { console.warn('IA · No se pudo abrir la biblioteca adicional.'); return base; })
         .then(rows => rows.map(row => ({ ...row, words: terms(row.title) })));
     let best = null, score = 0, tied = false;
-    for (const row of await library) {
-        const common = [...target].filter(word => row.words.has(word)).length;
+    const rows = await library;
+    // Una errata por pregunta. Las palabras exactas tienen prioridad sobre las aproximadas.
+    const corrected = new Set(target);
+    for (const word of target) {
+        if (word.length<5 || rows.some(row=>row.words.has(word))) continue;
+        const candidates=new Set();
+        for (const row of rows) for (const term of row.words) if (similar(word,term)) candidates.add(term);
+        if (candidates.size===1) {
+            corrected.delete(word);
+            corrected.add([...candidates][0]);
+            break;
+        }
+    }
+    for (const row of rows) {
+        const common = [...corrected].filter(word => row.words.has(word)).length;
         if (!common || common / target.size < 0.65) continue;
         const value = 2 * common / (target.size + row.words.size);
         if (value > score) { score = value; best = row; tied = false; }
         else if (value === score) tied = true;
     }
     if (!best || tied || score < 0.32) return null;
+    if (expand && best.example) return '**' + best.title + ' · Ejemplo**\n' + best.example;
     return '**' + best.title + '**\n' + best.text + (best.source ? '\n<' + best.source + '>' : '');
 }
 

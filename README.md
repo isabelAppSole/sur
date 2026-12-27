@@ -121,3 +121,13 @@ Cambiar de almacén no migra los datos. Antes de hacerlo, respalda los perfiles,
 - La configuración del servidor conserva el canal de alertas y las preferencias de Nexus. Los contadores de detección y huellas de mensajes para alertas son temporales y se limpian en memoria. El equipo del servidor gestiona la conservación de los avisos ya publicados en Discord.
 - Se aceptan PNG, JPEG y WebP de hasta 2 MiB y archivos de texto UTF-8 de hasta 24 000 bytes. Al consultar con Groq, la pregunta, el historial reciente del modelo y el adjunto actual se envían al proveedor. Los adjuntos no se guardan en la memoria de conversación. Oculta credenciales y datos personales antes de enviar documentos o capturas.
 - Se permiten 12 consultas por minuto por persona y 35 llamadas de chat a Groq por minuto por servidor. Los otros comandos del bot mantienen sus límites propios.
+
+### Preguntar por alguien y aprender su nombre
+
+En el canal de `/aqui` o mediante `/ia`, mantén el mismo usuario, canal, modo y privacidad durante la conversación.
+
+- Prueba «oye qn es Sasha». Si falta la cuenta, menciona al miembro de Discord o indica su ID seguido de una descripción pública breve, por ejemplo «@usuario coordina torneos». Revisa la propuesta y responde «guardar» o «cancelar» en cinco minutos. Si ya aparece la cuenta, puedes responder «dato: coordina torneos».
+- Cada persona puede publicar su propia ficha con su nombre de Discord. Para vincular otro apodo o editar la ficha de otra persona se requiere **Administrar servidor**. Una ficha confirmada queda visible para el servidor aunque se haya creado desde un chat privado. Evita información personal. Se admite una ficha por cuenta y hasta 500 por servidor.
+- Soledad verifica la pertenencia al servidor antes de mostrar una ficha. Si el miembro sale, la ficha permanece almacenada y se oculta. Para retirarla di «borra mi ficha» o, con permisos, «borra la ficha de Sasha». La pausa y el borrado de `/memoria` también afectan a estas fichas.
+- Si «Taylor» admite varias interpretaciones, contesta «la cantante» o «la de aquí». En Automático puedes pedir «buscar en Wikipedia» para ampliar una consulta pública. La búsqueda envía el nombre elegido a Wikipedia. Los ID y las fichas se resuelven localmente en el bot con verificación en Discord.
+- Prueba «q es fotosintseis» y luego «dame un ejemplo». Los temas con ejemplos y las biografías están incluidos en el código. Guardar una ficha actualiza la memoria del servidor sin entrenar el modelo neuronal.

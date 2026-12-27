@@ -23,10 +23,10 @@ async function execute(i) {
     const action = i.options.getSubcommand();
     try {
         if (action === 'estado' || action === 'lista') {
-            const { lessons, paused } = await store.get(i.guildId);
+            const { lessons, paused, people = [] } = await store.get(i.guildId);
             const stats = engine.stats(i.guildId);
             if (action === 'estado') return i.editReply('**Memoria de Soledad** · ' + (paused ? 'pausada' : 'activa') +
-                '\n' + lessons.length + '/500 respuestas compartidas · ' + store.storage +
+                '\n' + lessons.length + '/500 respuestas compartidas · ' + people.length + '/500 fichas · ' + store.storage +
                 '\nDesde el arranque · ' + stats.total + ' consultas públicas en ' + stats.patterns + ' categorías.' +
                 '\nEl chat temporal se separa por usuario, canal y privacidad. Caduca tras 30 minutos de inactividad.');
             const page = i.options.getInteger('pagina') || 1;
@@ -44,6 +44,7 @@ async function execute(i) {
             if (action === 'borrar') {
                 if (i.options.getString('confirmar') !== 'BORRAR') throw new InputError('Escribe BORRAR para confirmar. No he cambiado nada.');
                 state.lessons = [];
+                state.people = [];
                 return 'Borré las respuestas y el contexto de este servidor. Los mensajes de Discord se conservan.';
             }
             if (!['pausar', 'reanudar'].includes(action)) throw new InputError('Acción desconocida.');
