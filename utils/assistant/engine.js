@@ -3,6 +3,7 @@ const { store, norm, sensitive, InputError } = require('./store');
 const { guide, action } = require('./catalog');
 const { calculate, localLookup, findLesson, suggestions, excerpts, wikipedia } = require('./knowledge');
 const provider = require('../ai');
+const { chat } = require('./conversation');
 const neural = require('./neural');
 const serverQuestions = require('./server-questions');
 const { profiles, settings, tones, lengths } = require('../nexus/preferences');
@@ -23,13 +24,13 @@ function smallTalk(k, session, style) {
     const pick = options => options.find(v => v !== session.last) || options[0];
     const name = session.nickname ? ', ' + session.nickname : '';
     if (/^(hola|holi|holaa+|ey|hey|buenas( tardes| noches)?|buenos dias|hello)( soledad)?$/.test(k)) {
+        session.chat = {step:'greeting'};
         if (style.tone === 'directa') return 'Hola' + name + '. ¿Qué necesitas?';
         if (style.tone === 'tutora') return '¡Hola' + name + '! ¿Qué te gustaría aprender hoy?';
         if (style.tone === 'ingeniosa') return '¡Hola' + name + '! Tengo los circuitos despiertos. ¿Qué resolvemos?';
-        const lines = ['¡Hola' + name + '! 💜 ¿Qué hacemos hoy?', 'Qué bueno verte' + name + '. ¿En qué te ayudo?', '¡Ey' + name + '! ¿Charlamos o tienes algo en mente?'];
+        const lines = ['¡Hola' + name + '! 💜 ¿Cómo va tu día?', 'Qué bueno verte' + name + '. ¿Qué tal todo?', '¡Ey' + name + '! ¿Te apetece charlar un rato?'];
         return pick(lines.slice(randomInt(lines.length)).concat(lines));
     }
-    if (/^(como estas|que tal|como vas)( soledad)?$/.test(k)) return 'Lista para ayudarte. ¿Y tú, cómo vas' + name + '?';
     if (/^(gracias|muchas gracias|gracias soledad|thanks)$/.test(k)) return pick(['De nada' + name + ' 💜', '¡Cuando quieras!']);
     if (/^(quien eres|como te llamas|eres (una )?(ia|persona|humana|real)|que eres)$/.test(k))
         return 'Soy Soledad ❣, la asistente de este servidor. Puedo explicarte comandos, consultar lo que me han enseñado y resolver dudas.';
@@ -47,6 +48,7 @@ function modelInput(question, mode, history, lang, attachment, style = {}) {
     const instruction = [
         'Eres Soledad ❣, asistente de Discord cercana, con humor sutil. Responde en el idioma de la pregunta o, si no está claro, en ' + lang + '.',
         styles[mode] || styles.auto,
+        mode === 'auto' ? 'En una charla informal sigue el hilo de los últimos mensajes, incluso con respuestas breves. Habla de tú, con naturalidad y en una o dos frases. Comenta algo concreto antes de preguntar. Evita convertir cada turno en una entrevista, repetir el saludo u ofrecer ayuda sin que te la pidan. No inventes vivencias personales.' : '',
         tones[style.tone] || tones.cercana,
         lengths[style.length] || lengths.normal,
         'Si faltan datos importantes, pide una aclaración concreta. No inventes fuentes, permisos, resultados ni acciones. No puedes operar el servidor, ejecutar código ni navegar.',
@@ -116,6 +118,10 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
         const config = settings(state);
         const localOnly = mode === 'local' || process.env.IA_LOCAL_ONLY === 'true' || (!config.cloud && mode !== 'wiki');
         const profile = session.profile;
+        const previous = session.chat;
+        delete session.chat;
+        const conversational = !attachment && (mode === 'auto' || localOnly || !ai.enabled());
+        const casual = conversational && !question.includes('/') ? chat(k, previous) : null;
         const style = { tone: profile?.tone || config.tone, length: ctx.voice ? 'breve' : profile?.length || config.length };
         if (sensitive(question) || (attachment?.text && sensitive(attachment.text)))
             throw new InputError('Parece que hay credenciales o datos de contacto. Ocúltalos antes de volver a preguntar.');
@@ -160,6 +166,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             }
             const help = guide(ctx.client, question, session.command);
             if (help) return help;
+            if (previous?.step === 'greeting' && casual?.chat.step === 'opener') return casual;
             const followup = /^(?:explica(?:me)? mas|amplia(?: la respuesta)?|dame mas detalles|otro ejemplo|y eso que significa)$/.test(k);
             const topic = followup && session.localTopic ? session.localTopic : question;
             const local = await localLookup(topic);
@@ -183,6 +190,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
                 const generated = await neural.complete(question, session.localHistory || []);
                 if (generated && !sensitive(generated)) return {text:generated, kind:'modelo neuronal local'};
             }
+            if (casual) return casual;
             if (attachment) throw new InputError('Para analizar adjuntos se necesita Groq y un modo que permita la nube.');
             if (state.unavailable) return { text:'No tengo ese tema en la biblioteca local. No pude leer los ajustes del servidor y he pausado los envíos a Groq. Consulta `/nexus estado`.', kind:'local' };
             return { text: 'No encontré una respuesta local. Puedo ayudarte con los comandos, operaciones y temas de mi biblioteca. La administración puede enseñarme esta respuesta con `/memoria ensenar`.' +
@@ -194,6 +202,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             const text = await ai.complete(messages, { vision: !!attachment?.image, deep: ['analizar', 'codigo', 'estudio'].includes(mode) });
             if (text && !sensitive(text)) return { text, kind: 'Groq' };
         } catch (err) {
+            if (casual) return { ...casual, kind:'local · Groq ' + (Number.isInteger(err.status) ? err.status : 'no disponible') };
             if (err.status === 429) throw new InputError('Groq alcanzó su límite temporal. Prueba el modo local o espera un minuto.');
             if (err.status === 401) throw new InputError('Groq rechazó la clave (401). Comprueba GROQ_API_KEY en el alojamiento.');
             if (err.status === 403) throw new InputError('Groq denegó el acceso (403). Revisa los permisos de tu proyecto.');
@@ -202,6 +211,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             if (err.status >= 500) throw new InputError('El servicio de Groq no está disponible en este momento. Prueba en modo Local.');
             if (err.name?.startsWith('APIConnection')) throw new InputError('No pude conectar con Groq desde el alojamiento. Comprueba la red o usa Local.');
         }
+        if (casual) return { ...casual, kind:'local · Groq sin respuesta' };
         throw new InputError('No pude obtener una respuesta de Groq. Prueba otra vez o cambia al modo local.');
     }
     async function ask(ctx, request) {
@@ -252,6 +262,10 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             }
             if (result.kind === 'modelo neuronal local' && !request.attachment) {
                 s.localHistory = [...(s.localHistory || []), {role:'user',content:question.slice(0,500)}, {role:'assistant',content:result.text.slice(0,900)}].slice(-4);
+            }
+            if (result.chat || s.chat) {
+                s.chat = result.chat || s.chat;
+                delete s.localTopic;
             }
             s.command = result.command;
             s.options = result.options;

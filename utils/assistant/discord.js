@@ -189,7 +189,7 @@ async function correction(i) {
     } catch (err) { return i.editReply(failure(err)); }
 }
 
-function route(message, config) {
+function route(message, config, continuation = false) {
     const raw = message.content.trim();
     if (!raw || message.webhookId || message.author.bot || !message.guildId || message.mentions.everyone ||
         message.system || raw.startsWith('/')) return null;
@@ -199,8 +199,9 @@ function route(message, config) {
     // Mantener la tarjeta de cita y la ayuda al mencionar sin texto.
     if (direct && (!question || /^frase(?:\s|$)/i.test(question))) return null;
     const active = config?.id === message.channelId && !config.paused;
-    if (!direct && !active) return null;
+
     const replyToBot = message.mentions.repliedUser?.id === message.client.user.id;
+    if (!direct && !active && !(continuation && replyToBot && message.reference?.messageId)) return null;
     if (!direct && !replyToBot && message.mentions.users.size && !/^(?:dame|abraza|abrazo|hug|avatar|muestra|dale)/i.test(question)) return null;
     if (!direct && message.reference?.messageId && !replyToBot) return null;
     const text = question.replace(/^(?:ia|ai)\s+/i, '').trim();
@@ -212,7 +213,9 @@ function route(message, config) {
 async function handleMessage(message) {
     const cfg = await store.get(message.guildId).catch(() => null);
     if (!cfg) return false;
-    const request = route(message, cfg.channel);
+    // Las respuestas fuera del canal configurado siguen siendo locales.
+    const last = engine.current({guildId: message.guildId, channelId: message.channelId, user:message.author, mode:'local'});
+    const request = route(message, cfg.channel, !!last?.replyId && last.replyId === message.reference?.messageId);
     if (!request) return false;
     const ctx = { client: message.client, guild: message.guild, guildId: message.guildId, channelId: message.channelId,
         member:message.member, channel:message.channel,
@@ -223,7 +226,9 @@ async function handleMessage(message) {
         await message.channel.sendTyping().catch(() => {});
         ctx.lang = await language(message.guildId);
         const result = await engine.ask(ctx, request);
-        await message.reply(payload(result, ctx));
+        const sent = await message.reply(payload(result, ctx));
+        const session = engine.current(ctx);
+        if (session && session.tag === result.tag) session.replyId = sent.id;
     } catch (err) {
         if (!(err instanceof InputError && /^Espera \d+ s/.test(err.message))) await message.reply(failure(err)).catch(() => {});
     }
