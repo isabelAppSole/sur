@@ -120,7 +120,7 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
         if (sensitive(question) || (attachment?.text && sensitive(attachment.text)))
             throw new InputError('Parece que hay credenciales o datos de contacto. Ocúltalos antes de volver a preguntar.');
         if (!attachment && mode !== 'wiki') {
-            const live = serverQuestions.answer(ctx, question, session);
+            const live = serverQuestions.answer(ctx, question, session, state);
             if (live) return live;
         }
         if (attachment?.text && mode !== 'wiki' && (localOnly || !ai.enabled()))
