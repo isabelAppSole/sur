@@ -1,16 +1,27 @@
 const {InputError}=require('../assistant/store');
 const colors={rojo:0xed4245,azul:0x3498db,verde:0x57f287,amarillo:0xfee75c,morado:0x9b59b6,violeta:0x9b59b6,rosa:0xeb459e,negro:0x010101,blanco:0xffffff,naranja:0xe67e22,gris:0x95a5a6};
+const aliases={rojito:'rojo',rojita:'rojo',azulito:'azul',verdecito:'verde',amarillito:'amarillo',moradito:'morado',rosita:'rosa',negrito:'negro',blanquito:'blanco',naranjita:'naranja',grisito:'gris',rogo:'rojo',asul:'azul',berde:'verde',amariyo:'amarillo'};
+function parseColor(value){
+ const c=norm(value);
+ if(/^#[0-9a-f]{3}$/.test(c))return parseInt(c.slice(1).split('').map(x=>x+x).join(''),16);
+ if(/^#[0-9a-f]{6}$/.test(c))return parseInt(c.slice(1),16);
+ if(/^#([0-9a-f])\1{4}$/.test(c))throw new InputError('El código '+c+' tiene cinco dígitos. ¿Quisiste decir '+c+c[1]+'? Repite la solicitud con ese código.');
+ if(c.startsWith('#'))throw new InputError('Usa un hexadecimal de 3 o 6 dígitos, por ejemplo #FFF o #FF0000.');
+ const key=aliases[c]||c;
+ if(!Object.hasOwn(colors,key))throw new InputError('No reconocí ese color. Usa un nombre o código hexadecimal.');
+ return colors[key];
+}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function parseRole(text){
  const raw=text.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu,'').replace(/[.!?]+$/,'');
  if(raw.length>500||/[\r\n]/.test(raw))return null;
- const m=raw.match(/^(?:crea|crear|creame|créame|cr[eé]a|creea|cera|haz|h[aá]zme|genera|añade|agrega)\s+(?:(?:un|el|nuevo)\s+)*(?:rol|roll|rrol)\s+(?:(?:con\s+)?nombre\s+|llamad[oa]\s+|que se llame\s+)?(.+)$/iu);
+ const m=raw.match(/^(?:crea|crear|creame|créame|cr[eé]a|creea|cera|krea|creaeme|haz|h[aá]zme|genera|añade|agrega)\s+(?:(?:un|el|nuevo)\s+)*(?:rol|roll|rrol|rolito|rolesito|rolecito)\s+(?:(?:con\s+)?nombre\s+|llamad[oa]\s+|que se llame\s+)?(.+)$/iu);
  if(!m)return null;
  let rest=m[1],reference=null,side=null,color=0;
- const pos=rest.match(/\s+(?:y\s+)?(?:(?:ponlo|col[oó]calo|ub[ií]calo|dejalo|déjalo|ponle)\s+)?(encima|ensima|arriba|debajo|devajo|abajo)\s+(?:del|de)\s+(?:rol\s+)?(.+)$/iu);
- if(pos){side=/^(encima|ensima|arriba)$/i.test(pos[1])?'above':'below';reference=pos[2].trim();rest=rest.slice(0,pos.index);}
- const col=rest.match(/\s+(?:y\s+)?(?:(?:ponle|dale|p[oó]nlo|pintalo)\s+)?(?:(?:de|con)\s+)?(?:color|kolor|clor)\s+([\w#áéíóú]+)$/iu);
- if(col){const c=norm(col[1]);color=/^#[0-9a-f]{6}$/.test(c)?parseInt(c.slice(1),16):colors[c];if(color===undefined)throw new InputError('Color desconocido. Usa rojo, azul, verde, morado o un hexadecimal.');rest=rest.slice(0,col.index);}
+ const pos=rest.match(/\s+(?:y\s+)?(?:(?:ponlo|ponelo|col[oó]calo|ub[ií]calo|dejalo|déjalo|ponle)\s+)?(encima|ensima|arriba|arribita|debajo|devajo|abajo|abajito)\s+(?:del|de)\s+(?:rol\s+)?(.+)$/iu);
+ if(pos){side=/^(encima|ensima|arriba|arribita)$/i.test(pos[1])?'above':'below';reference=pos[2].trim();rest=rest.slice(0,pos.index);}
+ const col=rest.match(/\s+(?:y\s+)?(?:(?:ponle|ponele|dale|p[oó]nlo|pintalo)\s+)?(?:(?:de|con)\s+)?(?:color|kolor|clor|colorcito|colr)\s+([\w#áéíóú]+)$/iu);
+ if(col){color=parseColor(col[1]);rest=rest.slice(0,col.index);}
  if(/\s(?:y\s+)?(?:ponle|ponlo|color|encima|debajo|permisos|administrador)\s/i.test(rest))throw new InputError('No entendí todos los detalles del rol. Indica nombre, color y posición.');
  const name=rest.trim().replace(/^["«]|["»]$/g,'');
  if(!name||name.length>100||/[@<>]/.test(name))throw new InputError('Indica un nombre de rol válido.');
@@ -37,4 +48,4 @@ async function executeRole(guild,member,me,plan,reason){
  if(ref){try{const fresh=await guild.roles.fetch(ref.id);if(!fresh||me.roles.highest.comparePositionTo(fresh)<=0||(member.id!==guild.ownerId&&member.roles.highest.comparePositionTo(fresh)<=0))throw Error('hierarchy');await role.setPosition(Math.max(1,fresh.position+(plan.side==='above'?1:0)),{reason});}catch{await role.delete('Nexus: revertir creación sin posición').catch(()=>{});throw new InputError('No pude completar la posición solicitada; intenté revertir la creación.');}}
  return role;
 }
-module.exports={parseRole,validateRole,executeRole};
+module.exports={parseRole,parseColor,validateRole,executeRole};
