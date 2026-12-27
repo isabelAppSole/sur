@@ -66,7 +66,7 @@ function controls(result, ctx) {
 }
 
 function payload(result, ctx) {
-    const label = '\n-# Soledad ❣ · ' + result.kind + ' · [Servidor oficial ↗](https://discord.gg/XRD7S6gRHu)';
+    const label = '\n-# Soledad ❣ · ' + result.kind + ' · [Servidor oficial ↗](<https://discord.gg/XRD7S6gRHu>)';
     const full = result.text;
     const long = full.length + label.length > 2000;
     let content = full;
