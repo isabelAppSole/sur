@@ -23,7 +23,7 @@ def main():
         args += ["--pocket-vocab-json="+str(tmp/"vocab.json"),
                  "--pocket-token-scores-json="+str(tmp/"token_scores.json"),
                  "--reference-audio="+str(root/"voz/mi-voz.wav"),
-                 "--num-threads=2","--num-steps=1","--output-filename="+str(out), "--", text]
+                 "--num-threads=1","--num-steps=1","--output-filename="+str(out), "--", text]
         subprocess.run(args, stdout=sys.stderr, check=True, timeout=100)
         subprocess.run([os.environ.get("ASTRA_FFMPEG","ffmpeg"),"-nostdin","-v","error","-i",str(out),"-ac","1","-ar","24000","-c:a","pcm_s16le",str(tmp/"normalized.wav")],check=True,timeout=10)
         import wave
