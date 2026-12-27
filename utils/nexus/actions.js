@@ -3,7 +3,8 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, escapeMarkdow
 const { store, sensitive, InputError } = require('../assistant/store');
 const { settings } = require('./preferences');
 
-const perms = { slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
+const roleActions = require('./roles');
+const perms = { roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
@@ -79,7 +80,7 @@ function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
         if (!ctx.guildId || ctx.voice || ctx.hasFile || !['auto','local'].includes(ctx.mode)) return null;
-        let plan = parse(question);
+        let plan = roleActions.parseRole(question) || parse(question);
         if (!plan) {
             const raw = question.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu,'').replace(/[.!?]+$/,'');
             const m = raw.match(/^(banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|desmutea|desmutear)\s+(?:a\s+)?(.+?)(\s+(?:durante|por)\s+.+)?$/iu);
@@ -112,6 +113,7 @@ function createActions(memory = store, now = Date.now) {
             const rows = (state.nexusModeration || []).filter(x => x.target === plan.target && x.at >= now() - 90 * 86400000).slice(-10).reverse();
             return {allowedMentions, content: rows.length ? '**Historial de Nexus**\n' + rows.map(x => new Date(x.at).toISOString().slice(0,10) + ' · ' + x.type).join('\n') : 'No hay sanciones registradas por Nexus para ese usuario.'};
         }
+        if (plan.type === 'roleCreate') await roleActions.validateRole(ctx.guild, ctx.member, ctx.guild.members.me, plan);
         await checkTarget(ctx.guild, ctx.member, ctx.guild.members.me, plan);
         const key = randomUUID();
         for (const [id, p] of pending) if (p.until <= now() || (p.owner === owner && p.guild === ctx.guildId)) pending.delete(id);
@@ -144,6 +146,7 @@ function createActions(memory = store, now = Date.now) {
             const target = await checkTarget(i.guild, member, me, plan);
             const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
             switch (plan.type) {
+                case 'roleCreate': await roleActions.executeRole(i.guild, member, me, plan, reason); break;
                 case 'unban': await i.guild.members.unban(plan.target, reason); break;
                 case 'ban': await target.ban({reason}); break;
                 case 'kick': await target.kick(reason); break;
