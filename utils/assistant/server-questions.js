@@ -44,8 +44,32 @@ function answer(ctx, question, session) {
     if (/^(?:no |ejecuta |usa |aplica |banea |expulsa |silencia )/.test(q)) return null;
     const guild = ctx.guild || ctx.client?.guilds?.cache?.get(ctx.guildId);
     if (!guild || !ctx.guildId || guild.id !== ctx.guildId) return null;
-    const userId = question.match(/<@!?(\d{17,20})>/)?.[1];
+    let userId = question.match(/<@!?(\d{17,20})>/)?.[1];
     const roleId = question.match(/<@&(\d{17,20})>/)?.[1];
+    const personalQuery = /\b(discord|cuenta|entro|ingreso|unio|llego|roles tiene|se llaman|mismo nombre|baneado|hace cuanto|desde cuando)\b/.test(q);
+    if (!userId && personalQuery) {
+        const clean = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+        const original = clean(question).replace(/[¿?¡!]/g,' ');
+        const names = [];
+        for (const member of guild.members.cache.values()) {
+            const variants = [member.user.username, member.displayName, member.user.globalName].map(clean).filter(n=>n.length>=2);
+            const hits = variants.filter(n=> {
+                const index = original.indexOf(n);
+                return index >= 0 && !/[\p{L}\p{N}_]/u.test(original[index-1] || '') && !/[\p{L}\p{N}_]/u.test(original[index+n.length] || '');
+            });
+            if (hits.length) names.push({id:member.id,length:Math.max(...hits.map(n=>n.length))});
+        }
+        const self = /\b(mi cuenta|cuando entre|cuando ingrese|llevo|tengo|me uni|me llamo)\b/.test(q);
+        if (!self && names.length) {
+            const longest = Math.max(...names.map(n=>n.length));
+            const matches = names.filter(n=>n.length===longest);
+            if (matches.length !== 1 || guild.members.cache.size !== guild.memberCount)
+                return {kind:'datos del servidor',text:'No puedo identificar ese nombre con certeza. Indica el usuario exacto con una mención o su ID.'};
+            userId = matches[0].id;
+        } else if (!self && !/\b(este servidor|el servidor fue|se creo el servidor)\b/.test(q) && /\b(discord|cuenta|roles tiene|entro|ingreso|se llaman|mismo nombre)\b/.test(q)) {
+            return {kind:'datos del servidor',text:'¿De qué usuario hablas? Escribe su nombre de cuenta o apodo exacto.'};
+        }
+    }
     const target = userId ? guild.members.cache.get(userId) : ctx.member;
     const result = text => ({text,kind:'datos del servidor'});
     const full = guild.members.cache.size === guild.memberCount;
