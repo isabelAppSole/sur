@@ -39,13 +39,13 @@ function normalizeQuestion(question) {
         .replace(/\s+/g,' ').trim();
 }
 function answer(ctx, question, session, state = {}) {
-    const q = normalizeQuestion(question);
+    const q = normalizeQuestion(question).replace(/\b(?:silenciado|silensiado|mutiado|muteao)\b/g,'muteado').replace(/\b(?:banneado|baneao|vaneao)\b/g,'baneado').replace(/\b(?:conectao|conectadoss)\b/g,'conectados').replace(/\b(?:antigueda|antiguedad)\b/g,'antiguedad').replace(/\b(?:cuanta jente|cuanta gente)\b/g,'cuantas personas');
     if (/^(?:no |ejecuta |usa |aplica |banea |expulsa |silencia )/.test(q)) return null;
     const guild = ctx.guild || ctx.client?.guilds?.cache?.get(ctx.guildId);
     if (!guild || !ctx.guildId || guild.id !== ctx.guildId) return null;
-    let userId = question.match(/<@!?(\d{17,20})>/)?.[1];
+    let userId = question.match(/<@!?(\d{17,20})>/)?.[1] || question.match(/\b(?:usuario|id)\s+(\d{17,20})\b/i)?.[1];
     let roleId = question.match(/<@&(\d{17,20})>/)?.[1];
-    const contextual = /^(?:y |tambien )?(?:que roles tiene|cuando entro|hace cuanto esta en discord|desde cuando esta aqui|cuantos roles tiene)(?: el| ella)?$/.test(q);
+    const contextual = /^(?:y |tambien )?(?:que roles tiene|cuando entro|hace cuanto esta en discord|desde cuando esta aqui|cuantos roles tiene|cuantas veces fue baneado|cuantas veces fue muteado|que permisos tiene)(?: el| ella| esa persona)?$/.test(q);
     if (!userId && contextual && session.serverUserId && guild.members.cache.has(session.serverUserId)) userId = session.serverUserId;
     const mentions = [...new Set([...question.matchAll(/<@!?(\d{17,20})>/g)].map(m=>m[1]))];
     const reply = text => ({text,kind:'datos del servidor'});
@@ -98,6 +98,7 @@ function answer(ctx, question, session, state = {}) {
         }
     }
     const target = userId ? guild.members.cache.get(userId) : ctx.member;
+    if (userId && !target) return reply('No encuentro ese usuario entre los miembros disponibles del servidor.');
     if (userId && target) session.serverUserId = userId;
     const result = text => ({text,kind:'datos del servidor'});
     const full = guild.members.cache.size === guild.memberCount;
@@ -137,7 +138,7 @@ function answer(ctx, question, session, state = {}) {
         if (!target?.user) return result('No encuentro a esa persona en mi caché.');
         return result('La cuenta se creó <t:'+Math.floor(target.user.createdTimestamp/1000)+':R> (<t:'+Math.floor(target.user.createdTimestamp/1000)+':D>).');
     }
-    if (/\b(entro|ingreso|unio|llego|hace cuanto|desde cuando)\b/.test(q) && /\b(servidor|aqui)\b/.test(q)) {
+    if (/\b(entro|entre|ingreso|ingrese|unio|llego|hace cuanto|desde cuando)\b/.test(q) && (/\b(servidor|aqui)\b/.test(q) || contextual)) {
         if (!target?.joinedTimestamp) return result('No tengo la fecha de ingreso de esa persona.');
         return result('Ingresó al servidor <t:'+Math.floor(target.joinedTimestamp/1000)+':R>.');
     }
