@@ -3,13 +3,17 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, escapeMarkdow
 const { store, sensitive, InputError } = require('../assistant/store');
 const { settings } = require('./preferences');
 
-const perms = { slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers' };
+const perms = { slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
 function parse(text) {
     const raw = text.trim().replace(/^(?:por favor[ ,]+|puedes |podrías )/iu, '');
     if (raw.length > 680 || /[\n\r]/.test(raw)) return null;
+    const history = raw.match(/^(?:consulta|muestra|muéstrame|ver) (?:el )?(?:historial|sanciones|antecedentes) (?:de )?<@!?(\d{17,20})>$/iu);
+    if (history) return {type:'history', target:history[1], label:'Consultar historial de moderación'};
+    const unban = raw.match(/^(?:desbanea|quita el ban a)\s+(?:a\s+)?(?:<@!?(\d{17,20})>|(\d{17,20}))$/iu);
+    if (unban) return {type:'unban', target:unban[1] || unban[2], label:'Retirar ban al usuario ' + (unban[1] || unban[2])};
     const mod = raw.match(/^(banea|expulsa|silencia|mutea|quita el silencio a|desmutea)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+durante\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
     if (mod) {
         const verb = mod[1].toLowerCase();
@@ -51,7 +55,7 @@ function authorize(channel, member, me, plan) {
 }
 
 async function checkTarget(guild, member, me, plan) {
-    if (!plan.target) return null;
+    if (!plan.target || ['unban','history'].includes(plan.type)) return null;
     const target = await guild.members.fetch({user:plan.target,force:true}).catch(()=>null);
     if (!target || target.id === member.id || target.id === me.id || target.id === guild.ownerId)
         throw new InputError('No se puede moderar a ese usuario.');
@@ -83,6 +87,12 @@ function createActions(memory = store, now = Date.now) {
             throw new InputError('No publiques datos personales ni menciones en una acción.');
         if (!settings(await memory.get(ctx.guildId)).actions) throw new InputError('Las acciones están desactivadas en este servidor.');
         authorize(ctx.channel, ctx.member, ctx.guild.members.me, plan);
+        if (plan.type === 'history') {
+            if (!ctx.private) throw new InputError('Consulta el historial usando privado:true.');
+            const state = await memory.get(ctx.guildId);
+            const rows = (state.nexusModeration || []).filter(x => x.target === plan.target).slice(-10).reverse();
+            return {allowedMentions, content: rows.length ? '**Historial de Nexus**\n' + rows.map(x => new Date(x.at).toISOString().slice(0,10) + ' · ' + x.type).join('\n') : 'No hay sanciones registradas por Nexus para ese usuario.'};
+        }
         await checkTarget(ctx.guild, ctx.member, ctx.guild.members.me, plan);
         const key = randomUUID();
         for (const [id, p] of pending) if (p.until <= now() || (p.owner === owner && p.guild === ctx.guildId)) pending.delete(id);
@@ -115,6 +125,7 @@ function createActions(memory = store, now = Date.now) {
             const target = await checkTarget(i.guild, member, me, plan);
             const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
             switch (plan.type) {
+                case 'unban': await i.guild.members.unban(plan.target, reason); break;
                 case 'ban': await target.ban({reason}); break;
                 case 'kick': await target.kick(reason); break;
                 case 'timeout': await target.timeout(plan.duration, reason); break;
@@ -128,8 +139,18 @@ function createActions(memory = store, now = Date.now) {
                     break;
                 default: throw new InputError('Acción no reconocida.');
             }
+            let historyFailed = false;
+            if (plan.target) {
+                try {
+                    await memory.update(p.guild, state => {
+                        const cutoff = now() - 90 * 86400000;
+                        state.nexusModeration = (state.nexusModeration || []).filter(x => x.at >= cutoff).slice(-499);
+                        state.nexusModeration.push({target:plan.target, type:plan.type, at:now()});
+                    });
+                } catch (err) { historyFailed = true; console.warn('Nexus moderation history:', err.code || err.name); }
+            }
             if (target) await target.send({content:'Moderación en ' + i.guild.name + ': ' + plan.label, allowedMentions}).catch(()=>{});
-            return finish('✓ Acción completada · ' + escapeMarkdown(plan.label));
+            return finish('✓ Acción completada · ' + escapeMarkdown(plan.label) + (historyFailed ? '\nNo pude guardar el historial.' : ''));
         } catch (err) { return finish(err instanceof InputError ? err.message : 'No pude confirmar el cambio. Comprueba el canal y sus permisos.'); }
     }
     return { preview, run };
