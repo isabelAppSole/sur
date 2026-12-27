@@ -1,4 +1,4 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder } = require('discord.js');
 const { engine } = require('./engine');
 const { InputError, store } = require('./store');
 const { getLanguage } = require('../i18n');
@@ -79,6 +79,17 @@ function payload(result, ctx) {
         }
         content = (content.join('\n').trim() + '\n\n📎 Adjunté la respuesta completa para que puedas copiarla.').trim();
     }
+    // V2 is opt-in until the hosting version and interaction paths are tested.
+    if (process.env.IA_COMPONENTS_V2 === 'true' && !long && ContainerBuilder && TextDisplayBuilder && SeparatorBuilder && MessageFlags.IsComponentsV2) {
+        const container = new ContainerBuilder().setAccentColor(0x9b79c6)
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent('**Soledad ❣**'))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(content || 'Sin respuesta.'))
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(label.trim()));
+        const rows = controls(result, ctx);
+        if (rows.length) container.addSeparatorComponents(new SeparatorBuilder()).addActionRowComponents(...rows);
+        return { components: [container], allowedMentions, flags: MessageFlags.IsComponentsV2 };
+    }
     return {
         content: content + label, allowedMentions, components: controls(result, ctx),
         flags: MessageFlags.SuppressEmbeds,
@@ -145,7 +156,8 @@ async function button(i) {
     if (op === 'listen') {
         await i.deferReply({ flags:64 });
         try {
-            const content = current.last || i.message.content.split('\n-# Soledad ❣ · ')[0];
+            const v2Text = i.message.components?.[0]?.components?.filter(c => c.type === 10)?.[1]?.content;
+            const content = v2Text || current.last || i.message.content.split('\n-# Soledad ❣ · ')[0];
             const audio = await require('../nexus/voice').readAloud(i, content);
             return await i.editReply(audio);
         } catch (err) { return i.editReply(failure(err)); }
