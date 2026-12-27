@@ -5,7 +5,7 @@ const { settings } = require('./preferences');
 
 const roleActions = require('./roles');
 const {normalizeInstruction}=require('./language');
-const perms = { roleAssign:'ManageRoles', roleRemove:'ManageRoles', channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
+const perms = { roleColor:'ManageRoles', roleRename:'ManageRoles', roleAssign:'ManageRoles', roleRemove:'ManageRoles', channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
@@ -88,6 +88,13 @@ async function checkTarget(guild, member, me, plan) {
     return target;
 }
 
+async function checkRoleEdit(guild,member,me,plan){
+    if(!['roleColor','roleRename'].includes(plan.type))return null;
+    const roles=await guild.roles.fetch(),role=roles.get(plan.roleId);
+    if(!role||role.managed||role.id===guild.id||me.roles.highest.comparePositionTo(role)<=0||(member.id!==guild.ownerId&&member.roles.highest.comparePositionTo(role)<=0)||!member.permissions.has(role.permissions)||!me.permissions.has(role.permissions))throw new InputError('No podemos modificar ese rol por sus permisos o jerarquía.');
+    if(plan.type==='roleRename'&&roles.some(r=>r.id!==role.id&&r.name.toLowerCase()===plan.name.toLowerCase()))throw new InputError('Ya existe un rol con ese nombre.');
+    return role;
+}
 function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
@@ -122,6 +129,20 @@ function createActions(memory = store, now = Date.now) {
                 plan={type:remove?'roleRemove':'roleAssign',target:found[0].id,roleId:role.id,label:(remove?'Retirar ':'Asignar ')+role.name+' · '+found[0].user.username};
             }
         }
+        if (!plan) {
+            const edit=question.match(/^(?:cambia|canbia|modifica)\s+(?:el\s+)?color(?:cito)?\s+(?:del|de)\s+(?:rol|rolito)\s+(.+?)\s+(?:a|por)\s+(\S+)$/iu);
+            const rename=question.match(/^(?:renombra|renonbra)\s+(?:el\s+)?(?:rol|rolito)\s+(.+?)\s+(?:a|por)\s+(.+)$/iu);
+            const m=edit||rename;
+            if(m){
+                const roles=await ctx.guild.roles.fetch();
+                const matches=roles.filter(r=>r.name.toLowerCase()===m[1].trim().toLowerCase());
+                if(matches.size!==1)throw new InputError('Indica un nombre de rol exacto y único.');
+                const role=matches.first(),value=m[2].trim();
+                if(!edit&&(!value||value.length>100||/[@<>\r\n]/.test(value)))throw new InputError('Nombre inválido.');
+                const color=edit?roleActions.parseColor(value):null;
+                plan={type:edit?'roleColor':'roleRename',roleId:role.id,name:value,color,label:edit?'Cambiar color de '+role.name+' a #'+color.toString(16).padStart(6,'0'):'Renombrar '+role.name+' a '+value};
+            }
+        }
         if (!plan) return null;
         const owner = ctx.user.id;
         let rate = limits.get(owner);
@@ -153,6 +174,7 @@ function createActions(memory = store, now = Date.now) {
             return {allowedMentions, content: rows.length ? '**Historial de Nexus**\n' + rows.map(x => new Date(x.at).toISOString().slice(0,10) + ' · ' + x.type).join('\n') : 'No hay sanciones registradas por Nexus para ese usuario.'};
         }
         if (plan.type === 'roleCreate') await roleActions.validateRole(ctx.guild, ctx.member, ctx.guild.members.me, plan);
+        await checkRoleEdit(ctx.guild,ctx.member,ctx.guild.members.me,plan);
         await checkTarget(ctx.guild, ctx.member, ctx.guild.members.me, plan);
         const key = randomUUID();
         for (const [id, p] of pending) if (p.until <= now() || (p.owner === owner && p.guild === ctx.guildId)) pending.delete(id);
@@ -184,7 +206,10 @@ function createActions(memory = store, now = Date.now) {
             authorize(channel, member, me, plan);
             const target = await checkTarget(i.guild, member, me, plan);
             const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
+            const editRole=await checkRoleEdit(i.guild,member,me,plan);
             switch (plan.type) {
+                case 'roleColor': await editRole.setColor(plan.color,reason); break;
+                case 'roleRename': await editRole.setName(plan.name,reason); break;
                 case 'channelRename': await channel.setName(plan.name,reason); break;
                 case 'channelCreate': {
                     const channels=await i.guild.channels.fetch();
