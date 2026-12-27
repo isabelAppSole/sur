@@ -38,10 +38,29 @@ const dictionary = new Map();
 for (const [canonical, variants] of Object.entries(aliases)) {
     for (const variant of variants) dictionary.set(variant, canonical);
 }
+// Conservative spelling correction for read-only question vocabulary.
+const fuzzyTerms = ['cuantos','cuantas','personas','miembros','usuarios','servidor','canales','roles','humanos','discord','permisos','propietario','conectados','llamada','antiguedad','experiencia','baneado','expulsado','muteado'];
+function oneEdit(a,b) {
+    if (Math.abs(a.length-b.length)>1) return false;
+    if (a.length===b.length) {
+        const diffs=[];
+        for(let i=0;i<a.length;i++) if(a[i]!==b[i]) diffs.push(i);
+        return diffs.length===1 || (diffs.length===2 && diffs[1]===diffs[0]+1 && a[diffs[0]]===b[diffs[1]] && a[diffs[1]]===b[diffs[0]]);
+    }
+    if(a.length>b.length) [a,b]=[b,a];
+    let i=0,j=0,skipped=0;
+    while(i<a.length && j<b.length) { if(a[i]===b[j]) {i++;j++;} else {j++;if(++skipped>1)return false;} }
+    return true;
+}
+function correctVocabulary(word) {
+    if(word.length<6 || word.length>20 || !/^[a-z]+$/.test(word) || dictionary.has(word) || fuzzyTerms.includes(word)) return word;
+    const matches=fuzzyTerms.filter(term=>oneEdit(word,term));
+    return matches.length===1 ? matches[0] : word;
+}
 function normalizeQuestion(question) {
     return String(question).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
         .replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim()
-        .split(' ').map(word => dictionary.get(word) || dictionary.get(word.replace(/(.)\1{2,}/g,'$1')) || word)
+        .split(' ').map(word => dictionary.get(word) || dictionary.get(word.replace(/(.)\1{2,}/g,'$1')) || correctVocabulary(word))
         .join(' ').replace(/\b(?:q|ke)\b/g,'que')
         .replace(/\b(?:plis|pls|xfa|porfa|por favor)\b/g,'')
         .replace(/\s+/g,' ').trim();
@@ -185,4 +204,4 @@ function answer(ctx, question, session, state = {}) {
     if (/^(?:cuando se creo|cuando fue creado|que antiguedad tiene) (?:este |el )?(?:servidor|server)$/.test(q)) return result('El servidor fue creado el <t:'+Math.floor(guild.createdTimestamp/1000)+':D>.');
     return null;
 }
-module.exports = {answer,normalizeQuestion};
+module.exports = {answer,normalizeQuestion,oneEdit};
