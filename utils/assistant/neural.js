@@ -1,12 +1,24 @@
 let busy = false;
 const enabled = () => process.env.IA_NEURAL_LOCAL === 'true';
 function analyze(question) {
-    const q = question.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-    if (/\b(compara|diferencia|versus)\b/.test(q)) return 'Compara criterios, similitudes y diferencias.';
-    if (/\b(por que|causa|razon)\b/.test(q)) return 'Explica causas y distingue hechos de hipótesis.';
-    if (/\b(codigo|programa|error|javascript|python)\b/.test(q)) return 'Identifica requisitos, propone una solución y una prueba.';
-    if (/\b(que es|define|significa)\b/.test(q)) return 'Define el concepto y ofrece un ejemplo concreto.';
-    return 'Identifica la intención, comprueba si faltan datos y responde con claridad.';
+    const q = String(question).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+        .replace(/\b(?:pq|xq|porq|porqe)\b/g,'por que')
+        .replace(/\b(?:q|ke)\b/g,'que').replace(/\b(?:plis|pls|xfa)\b/g,'por favor')
+        .replace(/\b(?:kmo|komo)\b/g,'como').replace(/\s+/g,' ').trim();
+    const rules = [
+        [/\b(compara|diferencias?|versus|mejor que|similitudes?)\b/, 'Compara criterios, similitudes y diferencias.'],
+        [/\b(no funciona|no sirve|no me deja|falla|error|bug|se corta)\b/, 'Diagnostica el problema, distingue causas posibles y propone comprobaciones.'],
+        [/\b(por que|causas?|razon|motivo)\b/, 'Explica causas y distingue hechos de hipótesis.'],
+        [/\b(como|pasos|tutorial|ensename|ayudame a)\b/, 'Explica el procedimiento paso a paso.'],
+        [/\b(codigo|programa|javascript|python|sql)\b/, 'Identifica requisitos, propone una solución y una prueba.'],
+        [/\b(que es|define|significa|a que se refiere)\b/, 'Define el concepto y ofrece un ejemplo concreto.'],
+        [/\b(sigue|continua|amplia|explica mas|mas detalles|otro ejemplo|lo anterior)\b/, 'Recupera el tema del historial; si falta, pide una aclaración.'],
+        [/\b(resume|resumen|en pocas palabras)\b/, 'Resume sin perder los puntos esenciales.'],
+        [/\b(corrige|mejora|reescribe|arregla)\b/, 'Conserva el objetivo original y explica los cambios.'],
+        [/\b(ban|banea|mute|silencia|kick|expulsa|comando)\b/, 'Distingue una consulta de una orden. No afirmes ejecutar acciones: solo el motor autorizado puede hacerlo.']
+    ];
+    const matched = rules.filter(([pattern])=>pattern.test(q)).map(([,hint])=>hint);
+    return matched.slice(0,3).join(' ') || 'Identifica la intención, comprueba si faltan datos y responde con claridad.';
 }
 async function complete(question, history = []) {
     if (!enabled() || busy) return null;
