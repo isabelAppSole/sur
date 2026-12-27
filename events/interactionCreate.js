@@ -181,6 +181,10 @@ module.exports = {
         processedInteractions.add(interaction.id);
         setTimeout(() => processedInteractions.delete(interaction.id), 10000).unref();
 
+        if (await require('../utils/global-blacklist').blocked(interaction.user.id).catch(()=>true)) {
+            return interaction.reply({content:'Acceso a Soledad restringido o protección temporalmente no disponible.',flags:64}).catch(()=>{});
+        }
+
         if (interaction.isModalSubmit?.() && interaction.customId.startsWith('nxfix:')) {
             return require('../utils/assistant/discord').correction(interaction).catch(() => {});
         }
