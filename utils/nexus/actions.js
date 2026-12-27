@@ -5,7 +5,7 @@ const { settings } = require('./preferences');
 
 const roleActions = require('./roles');
 const {normalizeInstruction}=require('./language');
-const perms = { roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
+const perms = { channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
@@ -33,6 +33,9 @@ function parse(text) {
         if (reason.length > 300 || sensitive(reason) || /@|<[#&]/.test(reason)) throw new InputError('Usa un motivo breve sin menciones ni datos privados.');
         return {type, target:mod[2], duration, reason, label:verb + ' al usuario ' + mod[2] + (duration ? ' durante ' + mod[3] + ' ' + mod[4] : '') + ' · ' + reason};
     }
+    if (/^(?:muestra|lista|consulta|ver|dime) (?:la )?(?:jerarquía|jerarquia|lista de roles|roles del servidor)$/iu.test(raw)) return {type:'roleList',label:'Consultar jerarquía de roles'};
+    const ch=raw.match(/^(?:crea|haz|genera|añade) (?:un )?(?:canalito|canalsito|canal) (?:(?:de )?(texto|voz) )?(?:(?:llamado|nombre) )?([\p{L}\p{N}_ -]{1,80})$/iu);
+    if(ch) return {type:'channelCreate',name:ch[2].trim(),voice:ch[1]?.toLowerCase()==='voz',label:'Crear canal '+ch[2].trim()+' ('+(ch[1]||'texto')+')'};
     let match = raw.match(/^(?:activa|pon|establece|cambia) (?:el )?modo lento (?:a |de )?(\d{1,5})(?: ?(?:s|segundos?))?\.?$/i);
     if (match || /^desactiva (?:el )?modo lento$/i.test(raw)) {
         const seconds = Number(match?.[1] || 0);
@@ -109,6 +112,10 @@ function createActions(memory = store, now = Date.now) {
             throw new InputError('No publiques datos personales ni menciones en una acción.');
         if (!settings(await memory.get(ctx.guildId)).actions) throw new InputError('Las acciones están desactivadas en este servidor.');
         authorize(ctx.channel, ctx.member, ctx.guild.members.me, plan);
+        if (plan.type === 'roleList') {
+            const roles=await ctx.guild.roles.fetch();
+            return {allowedMentions,content:'**Jerarquía de roles (mayor a menor)**\n'+[...roles.values()].sort((a,b)=>b.comparePositionTo(a)).slice(0,30).map(r=>escapeMarkdown(r.name)+' · '+r.position).join('\n').slice(0,1800)+(roles.size>30?'\n… más roles':'')};
+        }
         if (plan.type === 'history') {
             if (!ctx.private) throw new InputError('Consulta el historial con /ia y privado:true.');
             const state = await memory.get(ctx.guildId);
@@ -148,6 +155,11 @@ function createActions(memory = store, now = Date.now) {
             const target = await checkTarget(i.guild, member, me, plan);
             const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
             switch (plan.type) {
+                case 'channelCreate': {
+                    const channels=await i.guild.channels.fetch();
+                    if(channels.some(c=>c?.name.toLowerCase()===plan.name.toLowerCase()))throw new InputError('Ya existe un canal con ese nombre.');
+                    await i.guild.channels.create({name:plan.name,type:plan.voice?ChannelType.GuildVoice:ChannelType.GuildText,reason});break;
+                }
                 case 'roleCreate': await roleActions.executeRole(i.guild, member, me, plan, reason); break;
                 case 'unban': await i.guild.members.unban(plan.target, reason); break;
                 case 'ban': await target.ban({reason}); break;
