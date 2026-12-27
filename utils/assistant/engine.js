@@ -192,12 +192,23 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
         const pending = { cancelled: false };
         busy.set(key, pending);
         try {
-            const state = await memory.get(ctx.guildId);
+            let state;
+            let degraded = false;
+            try { state = await memory.get(ctx.guildId); }
+            catch (err) {
+                console.warn('IA storage:', err.code || err.name);
+                degraded = true;
+                state = { paused: true, lessons: [], nexus: { cloud: false } };
+            }
             if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
             const s = { history: [], ...(!state.paused && !request.reset && current(ctx)) };
-            if (!state.paused && personal && ctx.guildId) s.profile = await personal.read(ctx.guildId, ctx.user.id);
+            if (!state.paused && personal && ctx.guildId) {
+                try { s.profile = await personal.read(ctx.guildId, ctx.user.id); }
+                catch (err) { console.warn('IA profile:', err.code || err.name); }
+            }
             if (pending.cancelled) throw new InputError('La configuración cambió. Vuelve a preguntar.');
-            const result = await respond(ctx, { ...request, question }, s, state);
+            const result = await respond(degraded ? { ...ctx, mode: 'local' } : ctx, { ...request, question }, s, state);
+            if (degraded) result.text += '\n\n⚠️ Memoria no disponible; respuesta local sin acceso a Groq.';
             s.canCorrect = !!s.profile;
             s.question = s.canCorrect && !request.attachment && !ctx.voice && question.length <= 180 ? question : '';
             delete s.profile;
