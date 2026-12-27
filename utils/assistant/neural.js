@@ -17,8 +17,23 @@ function analyze(question) {
         [/\b(corrige|mejora|reescribe|arregla)\b/, 'Conserva el objetivo original y explica los cambios.'],
         [/\b(ban|banea|mute|silencia|kick|expulsa|comando)\b/, 'Distingue una consulta de una orden. No afirmes ejecutar acciones: solo el motor autorizado puede hacerlo.']
     ];
+    rules.push(
+        [/\b(no quiero|no hagas|no ejecutes|sin usar|evita|excepto)\b/, 'Respeta las negaciones y restricciones; no las conviertas en órdenes afirmativas.'],
+        [/\b(si|siempre que|a menos que|solo cuando)\b/, 'Identifica las condiciones y no supongas que se cumplen.'],
+        [/\b(prefiero|me gustaria|en vez de|mejor usa)\b/, 'Distingue preferencias de requisitos obligatorios.'],
+        [/\b(eso|aquello|el anterior|la anterior|lo mismo|el otro)\b/, 'Resuelve referencias con el historial; pregunta si son ambiguas.'],
+        [/\b(ademas|tambien|por otro lado|y otra cosa)\b/, 'Separa las solicitudes y atiende cada una.'],
+        [/\b(estas seguro|comprueba|verifica|es cierto|fuente)\b/, 'Distingue evidencia disponible de afirmaciones sin verificar.'],
+        [/\b(me equivoque|quise decir|me refiero|no era eso)\b/, 'Interpreta la corrección como actualización del contexto.'],
+        [/\b(cuanto|cuantos|cuantas|calcula|porcentaje)\b/, 'Identifica cantidades, unidades y operaciones; verifica el resultado.'],
+        [/\b(no entiendo|estoy confundido|no entendi)\b/, 'Explica de otra manera, con términos sencillos y un ejemplo.'],
+        [/\b(estoy triste|me preocupa|estoy frustrado|me da miedo)\b/, 'Responde con empatía sin diagnosticar ni asumir emociones adicionales.'],
+        [/\b(que mas|algo mas|que falta|pendiente)\b/, 'Identifica los elementos pendientes según el contexto.'],
+        [/\b(cual es mejor|cual conviene|que recomiendas)\b/, 'Compara alternativas según los requisitos y explica los compromisos.'],
+        [/\b(hazlo|dale|adelante|listo|de una|hagale)\b/, 'Identifica la propuesta anterior; no interpretes esto como autorización administrativa.']
+    );
     const matched = rules.filter(([pattern])=>pattern.test(q)).map(([,hint])=>hint);
-    return matched.slice(0,3).join(' ') || 'Identifica la intención, comprueba si faltan datos y responde con claridad.';
+    return matched.slice(0,6).join(' ') || 'Identifica la intención, comprueba si faltan datos y responde con claridad.';
 }
 async function complete(question, history = []) {
     if (!enabled() || busy) return null;
