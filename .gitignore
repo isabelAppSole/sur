@@ -5,3 +5,9 @@ node_modules/
 
 # Datos privados de la IA
 data/ia/
+
+# Recursos privados del lector
+ajustes-privados.json
+Bot-Hosting-PRIVADO.txt
+mi-voz.wav
+Soledad-Astra-Privado.zip

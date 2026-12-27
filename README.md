@@ -131,3 +131,9 @@ En el canal de `/aqui` o mediante `/ia`, mantén el mismo usuario, canal, modo y
 - Soledad verifica la pertenencia al servidor antes de mostrar una ficha. Si el miembro sale, la ficha permanece almacenada y se oculta. Para retirarla di «borra mi ficha» o, con permisos, «borra la ficha de Sasha». La pausa y el borrado de `/memoria` también afectan a estas fichas.
 - Si «Taylor» admite varias interpretaciones, contesta «la cantante» o «la de aquí». En Automático puedes pedir «buscar en Wikipedia» para ampliar una consulta pública. La búsqueda envía el nombre elegido a Wikipedia. Los ID y las fichas se resuelven localmente en el bot con verificación en Discord.
 - Prueba «q es fotosintseis» y luego «dame un ejemplo». Los temas con ejemplos y las biografías están incluidos en el código. Guardar una ficha actualiza la memoria del servidor sin entrenar el modelo neuronal.
+
+### Lector personal de Astra Mini
+
+El lector privado ejecuta Pocket TTS en el PC del titular. El bot conserva la voz estándar para los demás. Para habilitarlo configura `NEXUS_PANEL_URL` con el origen HTTPS propio del bot y usa `ASTRA_USER_ID` y `ASTRA_SECRET` generados por el lector. El proceso escucha en `PORT` o, en un despliegue HTTPS sin puerto explícito, en `SERVER_PORT` o 3000. Mantén el secreto y los archivos de voz fuera de GitHub. El lector solo necesita conexiones salientes.
+
+Prueba `/nexus estado` y `/nexus leer`. La síntesis personal se aplica también a Escuchar, notas y turnos en canal. El lector recibe el texto de lectura y devuelve audio sintético. Si está desconectado, la cuenta autorizada recibe un aviso. Para desactivarlo elimina ambas variables de Astra y reinicia.

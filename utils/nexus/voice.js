@@ -1,3 +1,4 @@
+const astra = require('./astra');
 const { Worker } = require('node:worker_threads');
 const { Readable } = require('node:stream');
 const { join } = require('node:path');
@@ -15,9 +16,10 @@ function speakable(text) {
     return text.replace(/```[\s\S]*?(?:```|$)/g, ' bloque de código. ').replace(/https?:\/\/\S+|<[^>]+>/g,' ')
         .replace(/[*_~#`|\[\]\u0000]/g,' ').replace(/\s+/g,' ').trim();
 }
-async function synthesize(text) {
+async function synthesize(text,user,signal) {
     const phrase = speakable(text);
     if (!phrase) throw new InputError('Elige un mensaje que tenga texto para leer.');
+    if (astra.allowed(user)) return astra.render(phrase.slice(0,700),signal);
     if (workers >= 2) throw new InputError('Estoy leyendo otro mensaje. Inténtalo en unos segundos.');
     workers++;
     try {
@@ -81,8 +83,8 @@ async function check(i, external) {
 async function readAloud(i, text) {
     await check(i,false);
     if (sensitive(text)) throw new InputError('Oculta los datos sensibles antes de pedir la lectura.');
-    const file = await synthesize(text);
-    return { content: speakable(text).length > 700 ? 'Lectura de los primeros 700 caracteres.' : 'Lectura local · Soledad',
+    const file = await synthesize(text,i.user.id);
+    return { content: speakable(text).length > 700 ? 'Lectura de los primeros 700 caracteres.' : astra.allowed(i.user.id) ? 'Soledad · voz sintética de Astra Mini' : 'Lectura local · Soledad',
         files:[{ attachment:file, name:'Soledad.wav' }] };
 }
 
@@ -141,10 +143,10 @@ async function transcribe(input, api = ai.openai, signal) {
     if (!question || sensitive(question)) throw new InputError('No entendí el audio o contiene datos sensibles.');
     return question;
 }
-async function answer(i, question, liveChannel) {
+async function answer(i, question, liveChannel, signal) {
     const result = await engine.ask({ guild:i.guild,guildId:i.guildId,client:i.client,user:i.user,lang:'es',
         voice:true,mode:'auto',channelId:liveChannel?.id || i.channelId,private:!liveChannel },{question});
-    return { text:result.text, sound:await synthesize(result.text) };
+    return { text:result.text, sound:await synthesize(result.text,i.user.id,signal) };
 }
 async function note(i) {
     await check(i,true);
@@ -157,7 +159,7 @@ async function note(i) {
         signal.throwIfAborted();
         const question = await transcribe(input,ai.openai,signal);
         signal.throwIfAborted();
-        const reply = await answer(i,question);
+        const reply = await answer(i,question,null,signal);
         signal.throwIfAborted();
         return {content:'**Entendí** · ' + question.slice(0,400) + '\n\n' + reply.text.slice(0,1400),
             allowedMentions:{parse:[]},files:[{attachment:reply.sound,name:'Soledad.wav'}]};
@@ -211,7 +213,7 @@ async function live(i) {
     const { signal } = controller;
     const session = { controller, user:i.user.id, channel:channel.id };
     active.set(key,session);
-    const watchdog = setTimeout(()=>controller.abort(),85000);
+    const watchdog = setTimeout(()=>controller.abort(),astra.allowed(i.user.id) ? 165000 : 85000);
     let connection, player;
     const release = () => {
         player?.stop(true);
@@ -234,7 +236,7 @@ async function live(i) {
         await i.editReply('Estoy procesando tu turno. Dejé de escuchar.');
         const question = await transcribe(input,ai.openai,signal);
         verify();
-        const reply = await answer(i,question,channel);
+        const reply = await answer(i,question,channel,signal);
         verify();
         if (!settings(await store.get(key)).voice) throw new InputError('Se desactivó la voz.');
         verify();

@@ -109,6 +109,7 @@ async function respond(i) {
         const reason = err instanceof InputError ? err.message : databaseMessage(err);
         if (action !== 'estado') throw new InputError(reason);
         return ['**Nexus · Solo texto local**', store.storage + ' · ' + reason,
+            'Lectura · ' + require('../utils/nexus/astra').status(i.user.id),
             'Modelo neuronal local · ' + neural.status(),
             'El chat conserva cálculos y ayuda local. La nube queda pausada hasta poder leer los ajustes.',
             'Prueba `/ia pregunta:2+2 modo:Local`.'].join('\n');
@@ -117,6 +118,7 @@ async function respond(i) {
     if (action === 'estado') {
         return ['**Soledad Nexus** · ' + await verification(i.client), diagnostics(i.client),
             'Datos · ' + store.storage + ' · Memoria ' + (state.paused ? 'pausada' : 'activa'),
+            'Lectura · ' + require('../utils/nexus/astra').status(i.user.id),
             'Modelo neuronal local · ' + neural.status(),
             'Tono · ' + cfg.tone + ' · Extensión · ' + cfg.length,
             'Groq · ' + (!cfg.cloud ? 'desactivado en el servidor' : process.env.IA_LOCAL_ONLY === 'true'

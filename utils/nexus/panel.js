@@ -120,7 +120,8 @@ function createPanel(client, origin, { memory = store, now = Date.now } = {}) {
             queries:engine.stats(guild.id).total, intents:diagnostics(client)});
     }
     const server = http.createServer({requestTimeout:12000,headersTimeout:10000},(req,res) => {
-        handle(req,res).catch(err=>{
+        const serve = req.url.startsWith('/astra/') ? require('./astra').handle : handle;
+        serve(req,res).catch(err=>{
             if (res.headersSent) return res.end();
             res.writeHead(err instanceof InputError ? 409 : 400,{'Content-Type':'application/json'});
             res.end(JSON.stringify({error:err instanceof InputError ? err.message : 'No se pudo procesar la solicitud.'}));
@@ -137,7 +138,7 @@ function startPanel(client) {
     const panel = createPanel(client,origin);
     const local = origin.startsWith('http:');
     panel.server.on('error',err=>{ client.nexusPanel = null; console.warn('Panel Nexus',err.code); });
-    panel.server.listen(Number(process.env.PORT || new URL(origin).port || 3000), local ? '127.0.0.1' : '0.0.0.0',()=>{
+    panel.server.listen(Number(process.env.PORT || new URL(origin).port || (!local && process.env.SERVER_PORT) || 3000), local ? '127.0.0.1' : '0.0.0.0',()=>{
         client.nexusPanel = panel;
         console.log('Panel Nexus activo');
     });
