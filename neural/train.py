@@ -10,11 +10,11 @@ import torch.nn.functional as F
 class Soledad(nn.Module):
     def __init__(self):
         super().__init__()
-        self.token = nn.Embedding(256, 256)
-        self.position = nn.Embedding(256, 256)
-        self.blocks = nn.TransformerEncoder(nn.TransformerEncoderLayer(256, 4, 1024, dropout=0.1, batch_first=True, norm_first=True, activation="gelu"), 8)
-        self.norm = nn.LayerNorm(256)
-        self.head = nn.Linear(256, 256, bias=False)
+        self.token = nn.Embedding(256, 384)
+        self.position = nn.Embedding(256, 384)
+        self.blocks = nn.TransformerEncoder(nn.TransformerEncoderLayer(384, 6, 1536, dropout=0.1, batch_first=True, norm_first=True, activation="gelu"), 11)
+        self.norm = nn.LayerNorm(384)
+        self.head = nn.Linear(384, 256, bias=False)
         self.head.weight = self.token.weight
 
     def forward(self, x):
@@ -57,7 +57,7 @@ def train():
             print(step, loss.item(), score, flush=True)
             if score < best:
                 best = score
-                torch.save({"weights":model.state_dict(),"validation_loss":best,"format":"soledad-byte-v1"},sys.argv[2])
+                torch.save({"weights":model.state_dict(),"validation_loss":best,"format":"soledad-byte-v2"},sys.argv[2])
 
 if __name__ == "__main__":
     train()
