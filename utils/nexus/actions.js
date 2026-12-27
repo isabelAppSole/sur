@@ -3,13 +3,24 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, escapeMarkdow
 const { store, sensitive, InputError } = require('../assistant/store');
 const { settings } = require('./preferences');
 
-const perms = { slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages' };
+const perms = { slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
 function parse(text) {
     const raw = text.trim().replace(/^(?:por favor[ ,]+|puedes |podrías )/iu, '');
     if (raw.length > 680 || /[\n\r]/.test(raw)) return null;
+    const mod = raw.match(/^(banea|expulsa|silencia|mutea|quita el silencio a|desmutea)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+durante\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
+    if (mod) {
+        const verb = mod[1].toLowerCase();
+        const type = verb === 'banea' ? 'ban' : verb === 'expulsa' ? 'kick' : /^(silencia|mutea)$/.test(verb) ? 'timeout' : 'untimeout';
+        const duration = Number(mod[3] || 0) * (/^h/i.test(mod[4] || '') ? 3600000 : /^d/i.test(mod[4] || '') ? 86400000 : 60000);
+        if (type === 'timeout' && (!duration || duration > 2419200000)) throw new InputError('Indica una duración de 1 minuto a 28 días.');
+        if (type !== 'timeout' && duration) throw new InputError('Por ahora solo el silencio admite duración.');
+        const reason = mod[5] || 'Sin motivo indicado';
+        if (reason.length > 300 || sensitive(reason) || /@|<[#&]/.test(reason)) throw new InputError('Usa un motivo breve sin menciones ni datos privados.');
+        return {type, target:mod[2], duration, reason, label:verb + ' al usuario ' + mod[2] + (duration ? ' durante ' + mod[3] + ' ' + mod[4] : '') + ' · ' + reason};
+    }
     let match = raw.match(/^(?:activa|pon|establece|cambia) (?:el )?modo lento (?:a |de )?(\d{1,5})(?: ?(?:s|segundos?))?\.?$/i);
     if (match || /^desactiva (?:el )?modo lento$/i.test(raw)) {
         const seconds = Number(match?.[1] || 0);
@@ -39,6 +50,21 @@ function authorize(channel, member, me, plan) {
         throw new InputError('Ambos necesitamos el permiso ' + perms[plan.type] + ' en este canal.');
 }
 
+async function checkTarget(guild, member, me, plan) {
+    if (!plan.target) return null;
+    const target = await guild.members.fetch({user:plan.target,force:true}).catch(()=>null);
+    if (!target || target.id === member.id || target.id === me.id || target.id === guild.ownerId)
+        throw new InputError('No se puede moderar a ese usuario.');
+    if (member.id !== guild.ownerId && member.roles.highest.comparePositionTo(target.roles.highest) <= 0)
+        throw new InputError('Tu rol debe estar por encima del usuario.');
+    if (me.roles.highest.comparePositionTo(target.roles.highest) <= 0)
+        throw new InputError('Mi rol debe estar por encima del usuario.');
+    if (plan.type === 'ban' && !target.bannable || plan.type === 'kick' && !target.kickable ||
+        ['timeout','untimeout'].includes(plan.type) && !target.moderatable)
+        throw new InputError('Discord no permite esa sanción.');
+    return target;
+}
+
 function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
@@ -53,10 +79,11 @@ function createActions(memory = store, now = Date.now) {
             setTimeout(()=>{ if (limits.get(owner) === rate) limits.delete(owner); },60000).unref();
         }
         if (++rate.count > 6) throw new InputError('Espera ' + Math.ceil((rate.until-now())/1000) + ' s para proponer otra acción.');
-        if (plan.type !== 'pin' && (sensitive(plan.label) || /@|<[\u0023&]/.test(plan.label)))
+        if (!plan.target && plan.type !== 'pin' && (sensitive(plan.label) || /@|<[\u0023&]/.test(plan.label)))
             throw new InputError('No publiques datos personales ni menciones en una acción.');
         if (!settings(await memory.get(ctx.guildId)).actions) throw new InputError('Las acciones están desactivadas en este servidor.');
         authorize(ctx.channel, ctx.member, ctx.guild.members.me, plan);
+        await checkTarget(ctx.guild, ctx.member, ctx.guild.members.me, plan);
         const key = randomUUID();
         for (const [id, p] of pending) if (p.until <= now() || (p.owner === owner && p.guild === ctx.guildId)) pending.delete(id);
         if (pending.size >= 1000) throw new InputError('Hay demasiadas solicitudes. Inténtalo en un minuto.');
@@ -85,8 +112,13 @@ function createActions(memory = store, now = Date.now) {
             if (!settings(state).actions) throw new InputError('Las acciones están desactivadas.');
             const plan = p.plan;
             authorize(channel, member, me, plan);
-            const reason = 'Nexus · Confirmado por ' + p.owner;
+            const target = await checkTarget(i.guild, member, me, plan);
+            const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
             switch (plan.type) {
+                case 'ban': await target.ban({reason}); break;
+                case 'kick': await target.kick(reason); break;
+                case 'timeout': await target.timeout(plan.duration, reason); break;
+                case 'untimeout': await target.timeout(null, reason); break;
                 case 'slow': await channel.setRateLimitPerUser(plan.seconds, reason); break;
                 case 'topic': await channel.setTopic(plan.text, reason); break;
                 case 'pin': await (await channel.messages.fetch(plan.id)).pin(reason); break;
@@ -96,6 +128,7 @@ function createActions(memory = store, now = Date.now) {
                     break;
                 default: throw new InputError('Acción no reconocida.');
             }
+            if (target) await target.send({content:'Moderación en ' + i.guild.name + ': ' + plan.label, allowedMentions}).catch(()=>{});
             return finish('✓ Acción completada · ' + escapeMarkdown(plan.label));
         } catch (err) { return finish(err instanceof InputError ? err.message : 'No pude confirmar el cambio. Comprueba el canal y sus permisos.'); }
     }
