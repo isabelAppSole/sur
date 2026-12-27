@@ -109,7 +109,10 @@ async function checkRoleEdit(guild,member,me,plan){
 function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
-        if (!ctx.guildId || ctx.voice || ctx.hasFile || !['auto','local'].includes(ctx.mode)) return null;
+        if (!ctx.guildId || ctx.voice || ctx.hasFile) return null;
+        // Explicit moderation requests must not fall through to command help in other AI modes.
+        const explicitModeration = /^(?:banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|desmutea|desmutear|desbanea)\s+/iu.test(normalizeInstruction(question));
+        if (!['auto','local'].includes(ctx.mode) && !explicitModeration) return null;
         question = normalizeInstruction(question);
         let plan = roleActions.parseRole(question) || parse(question);
         if (!plan) {
@@ -123,6 +126,7 @@ function createActions(memory = store, now = Date.now) {
                 const matches = [...found.values()].filter(u=>[u.user.username,u.user.globalName,u.displayName].some(n=>n?.toLowerCase()===name));
                 if (matches.length!==1) throw new InputError(matches.length?'Hay varios miembros con ese nombre. Usa una mención.':'No encontré un miembro con ese nombre exacto. Usa una mención.');
                 plan = parse(m[1]+' <@'+matches[0].id+'>'+(m[3]||''));
+                if (plan) plan.label = plan.label.replace(matches[0].id, matches[0].displayName + ' (' + matches[0].id + ')');
             }
         }
         if (!plan) {
@@ -181,6 +185,7 @@ function createActions(memory = store, now = Date.now) {
                 plan={type:'channelRolePermission',roleId:matches.first().id,permission,value,label:perm[1]+' '+perm[3]+' al rol '+matches.first().name+' en este canal'};
             }
         }
+        if (!plan && explicitModeration) throw new InputError('Entendí que quieres moderar a alguien. Indica su nombre exacto o mención y, para silenciar, la duración.');
         if (!plan) return null;
         const owner = ctx.user.id;
         let rate = limits.get(owner);
