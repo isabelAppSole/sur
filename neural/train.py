@@ -26,9 +26,9 @@ class Soledad(nn.Module):
 def train():
     torch.manual_seed(42)
     data = torch.tensor(list(open(sys.argv[1],"rb").read()), dtype=torch.long)
-    cut = int(len(data)*0.9)
-    train_data, val_data = data[:cut], data[cut:]
-    if len(val_data) <= 256:
+    train_data = data
+    val_data = torch.tensor(list(open(sys.argv[1]+".val","rb").read()), dtype=torch.long)
+    if min(len(train_data), len(val_data)) <= 256:
         raise ValueError("Corpus insuficiente")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = Soledad().to(device)
@@ -38,7 +38,7 @@ def train():
         a = torch.stack([source[i:i+257] for i in starts]).to(device)
         return a[:,:-1], a[:,1:]
     best = float("inf")
-    for step in range(10000):
+    for step in range(int(sys.argv[3]) if len(sys.argv)>3 else 10000):
         model.train()
         x,y = batch(train_data)
         loss = F.cross_entropy(model(x).reshape(-1,256),y.reshape(-1))
