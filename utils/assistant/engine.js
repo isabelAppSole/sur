@@ -24,7 +24,7 @@ function scope(ctx) {
 function smallTalk(k, session, style) {
     const pick = options => options.find(v => v !== session.last) || options[0];
     const name = session.nickname ? ', ' + session.nickname : '';
-    if (/^(hola|holi|holaa+|ey|hey|buenas( tardes| noches)?|buenos dias|hello)( soledad)?$/.test(k)) {
+    if (/^(hola|holi+|holis|holaa+|holii+|ey|hey|buenas( tardes| noches)?|buenos dias|hello)( (?:sole|soledad|sol))?$/.test(k)) {
         session.chat = {step:'greeting'};
         if (style.tone === 'directa') return 'Hola' + name + '. ¿Qué necesitas?';
         if (style.tone === 'tutora') return '¡Hola' + name + '! ¿Qué te gustaría aprender hoy?';
