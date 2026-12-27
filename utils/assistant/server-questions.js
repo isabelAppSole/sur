@@ -66,6 +66,20 @@ function normalizeQuestion(question) {
         .replace(/\s+/g,' ').trim();
 }
 function answer(ctx, question, session, state = {}) {
+    // Split only explicit question boundaries, never arbitrary conjunctions.
+    const parts = String(question).split(/\?\s*(?:y\s+)?(?=¿|(?:que|qué|cuanto|cuánto|cuantos|cuántos|cuando|cuándo|quien|quién|cual|cuál)\b)/i).map(p=>p.trim()).filter(Boolean);
+    if (parts.length > 1 && parts.length <= 4) {
+        const draft = {...session};
+        const replies = parts.map(p=>answerSingle(ctx,p,draft,state));
+        if (replies.every(r=>r && typeof r.text==='string')) {
+            Object.assign(session,draft);
+            return {kind:'datos del servidor',text:replies.map((r,i)=>(i+1)+'. '+r.text).join('\n')};
+        }
+        return null;
+    }
+    return answerSingle(ctx,question,session,state);
+}
+function answerSingle(ctx, question, session, state = {}) {
     const q = normalizeQuestion(question).replace(/\b(?:silenciado|silensiado|mutiado|muteao)\b/g,'muteado').replace(/\b(?:banneado|baneao|vaneao)\b/g,'baneado').replace(/\b(?:conectao|conectadoss)\b/g,'conectados').replace(/\b(?:antigueda|antiguedad)\b/g,'antiguedad').replace(/\b(?:cuanta jente|cuanta gente)\b/g,'cuantas personas')
         .replace(/\b(?:cuantos integrantes|cuantos participantes|cuantos miembros somos)\b/g,'cuantos miembros')
         .replace(/\b(?:fecha de creacion|fecha en que se creo)\b/g,'cuando se creo')
