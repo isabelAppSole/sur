@@ -8,13 +8,19 @@ const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
 function parse(text) {
-    const raw = text.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu, '').replace(/[.!?]+$/, '');
+    let raw = text.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu, '').replace(/[.!?]+$/, '');
     if (raw.length > 680 || /[\n\r]/.test(raw)) return null;
+    // Alias explícitos de comandos; nunca interpretar código ni ejecutar texto del modelo.
+    const command = raw.match(/^(?:ejecuta|usa|aplica|realiza)\s+(?:el\s+comando\s+)?\/?(ban|kick|mute|timeout|unmute|untimeout|unban|slowmode|pin|poll|topic)\s+(.+)$/iu);
+    if (command) {
+        const aliases = {ban:'banea',kick:'expulsa',mute:'silencia',timeout:'silencia',unmute:'desmutea',untimeout:'desmutea',unban:'desbanea',slowmode:'pon modo lento',pin:'fija mensaje',poll:'crea encuesta',topic:'cambia tema del canal'};
+        raw = aliases[command[1].toLowerCase()] + ' ' + command[2];
+    }
     const history = raw.match(/^(?:consulta|muestra|muéstrame|ver) (?:el )?(?:historial|sanciones|antecedentes) (?:de )?<@!?(\d{17,20})>$/iu);
     if (history) return {type:'history', target:history[1], label:'Consultar historial de moderación'};
     const unban = raw.match(/^(?:desbanea|quita el ban a)\s+(?:a\s+)?(?:<@!?(\d{17,20})>|(\d{17,20}))$/iu);
     if (unban) return {type:'unban', target:unban[1] || unban[2], label:'Retirar ban al usuario ' + (unban[1] || unban[2])};
-    const mod = raw.match(/^(banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|quita el silencio a|desmutea|desmutear)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+durante\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
+    const mod = raw.match(/^(banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|quita el silencio a|desmutea|desmutear)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+(?:durante|por)\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
     if (mod) {
         const verb = mod[1].toLowerCase();
         const type = /^bane/.test(verb) ? 'ban' : /^expuls/.test(verb) ? 'kick' : /^(silencia|mutea)/.test(verb) ? 'timeout' : 'untimeout';
