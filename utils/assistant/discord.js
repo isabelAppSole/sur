@@ -81,6 +81,7 @@ function payload(result, ctx) {
     }
     return {
         content: content + label, allowedMentions, components: controls(result, ctx),
+        flags: MessageFlags.SuppressEmbeds,
         ...(long ? { files: [{ attachment: Buffer.from(full, 'utf8'), name: 'Soledad.md' }] } : {}),
     };
 }

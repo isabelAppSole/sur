@@ -280,3 +280,13 @@ test('mencionar al bot usa la IA local salvo petición de modo automático o con
     assert.equal(route({...message, content:'<@900> ia pregunta'},null).mode,'auto');
     assert.equal(route(message,{id:'10', mode:'auto', paused:false}).mode,'auto');
 });
+
+test('el enlace oficial queda en el pie sin tarjeta de invitación ni otro contador', () => {
+    const {MessageFlags} = require('discord.js');
+    for (const text of ['Hay 3 miembros.', 'x'.repeat(2500)]) {
+        const response = payload({text, kind:'datos del servidor', tag:'x'}, ctx);
+        assert.equal(response.flags, MessageFlags.SuppressEmbeds);
+        assert.ok(response.content.endsWith('[Servidor oficial ↗](https://discord.gg/XRD7S6gRHu)'));
+        assert.ok(response.components.length);
+    }
+});
