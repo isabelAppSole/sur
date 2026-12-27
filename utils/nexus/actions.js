@@ -5,7 +5,7 @@ const { settings } = require('./preferences');
 
 const roleActions = require('./roles');
 const {normalizeInstruction}=require('./language');
-const perms = { channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
+const perms = { roleAssign:'ManageRoles', roleRemove:'ManageRoles', channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
@@ -81,6 +81,10 @@ async function checkTarget(guild, member, me, plan) {
     if (plan.type === 'ban' && !target.bannable || plan.type === 'kick' && !target.kickable ||
         ['timeout','untimeout'].includes(plan.type) && !target.moderatable)
         throw new InputError('Discord no permite esa sanción.');
+    if (['roleAssign','roleRemove'].includes(plan.type)) {
+        const role=await guild.roles.fetch(plan.roleId);
+        if(!role||role.managed||role.id===guild.id||me.roles.highest.comparePositionTo(role)<=0||(member.id!==guild.ownerId&&member.roles.highest.comparePositionTo(role)<=0)||!member.permissions.has(role.permissions)||!me.permissions.has(role.permissions))throw new InputError('No podemos gestionar ese rol por su jerarquía o permisos.');
+    }
     return target;
 }
 
@@ -101,6 +105,21 @@ function createActions(memory = store, now = Date.now) {
                 const matches = [...found.values()].filter(u=>[u.user.username,u.user.globalName,u.displayName].some(n=>n?.toLowerCase()===name));
                 if (matches.length!==1) throw new InputError(matches.length?'Hay varios miembros con ese nombre. Usa una mención.':'No encontré un miembro con ese nombre exacto. Usa una mención.');
                 plan = parse(m[1]+' <@'+matches[0].id+'>'+(m[3]||''));
+            }
+        }
+        if (!plan) {
+            const m=question.match(/^(?:dale|ponle|asigna|quita|retira)\s+(?:el\s+)?(?:rol|rolito)\s+(.+?)\s+a\s+(.+?)\s*$/iu);
+            if(m){
+                const roles=await ctx.guild.roles.fetch();
+                const ref=m[1].match(/^<@&(\d{17,20})>$/)?.[1];
+                const matches=roles.filter(r=>ref?r.id===ref:r.name.toLowerCase()===m[1].toLowerCase());
+                if(matches.size!==1)throw new InputError('Indica un rol exacto y único.');
+                const role=matches.first();
+                const id=m[2].match(/^<@!?(\d{17,20})>$/)?.[1];
+                const found=id?await ctx.guild.members.fetch(id).then(x=>[x]).catch(()=>[]):[...(await ctx.guild.members.search({query:m[2],limit:100})).values()].filter(x=>[x.user.username,x.user.globalName,x.displayName].some(n=>n?.toLowerCase()===m[2].toLowerCase()));
+                if(found.length!==1)throw new InputError('Indica un usuario exacto o una mención.');
+                const remove=/^(quita|retira)/i.test(question);
+                plan={type:remove?'roleRemove':'roleAssign',target:found[0].id,roleId:role.id,label:(remove?'Retirar ':'Asignar ')+role.name+' · '+found[0].user.username};
             }
         }
         if (!plan) return null;
@@ -172,6 +191,8 @@ function createActions(memory = store, now = Date.now) {
                     if(channels.some(c=>c?.name.toLowerCase()===plan.name.toLowerCase()))throw new InputError('Ya existe un canal con ese nombre.');
                     await i.guild.channels.create({name:plan.name,type:plan.voice?ChannelType.GuildVoice:ChannelType.GuildText,reason});break;
                 }
+                case 'roleAssign': await target.roles.add(plan.roleId,reason); break;
+                case 'roleRemove': await target.roles.remove(plan.roleId,reason); break;
                 case 'roleCreate': await roleActions.executeRole(i.guild, member, me, plan, reason); break;
                 case 'unban': await i.guild.members.unban(plan.target, reason); break;
                 case 'ban': await target.ban({reason}); break;
