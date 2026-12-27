@@ -66,7 +66,13 @@ function normalizeQuestion(question) {
         .replace(/\s+/g,' ').trim();
 }
 function answer(ctx, question, session, state = {}) {
-    const q = normalizeQuestion(question).replace(/\b(?:silenciado|silensiado|mutiado|muteao)\b/g,'muteado').replace(/\b(?:banneado|baneao|vaneao)\b/g,'baneado').replace(/\b(?:conectao|conectadoss)\b/g,'conectados').replace(/\b(?:antigueda|antiguedad)\b/g,'antiguedad').replace(/\b(?:cuanta jente|cuanta gente)\b/g,'cuantas personas');
+    const q = normalizeQuestion(question).replace(/\b(?:silenciado|silensiado|mutiado|muteao)\b/g,'muteado').replace(/\b(?:banneado|baneao|vaneao)\b/g,'baneado').replace(/\b(?:conectao|conectadoss)\b/g,'conectados').replace(/\b(?:antigueda|antiguedad)\b/g,'antiguedad').replace(/\b(?:cuanta jente|cuanta gente)\b/g,'cuantas personas')
+        .replace(/\b(?:cuantos integrantes|cuantos participantes|cuantos miembros somos)\b/g,'cuantos miembros')
+        .replace(/\b(?:fecha de creacion|fecha en que se creo)\b/g,'cuando se creo')
+        .replace(/\b(?:se incorporo|se registro en el servidor|se unio)\b/g,'entro')
+        .replace(/\b(?:canales de audio|canales de voz|chat de voz)\b/g,'voz')
+        .replace(/\b(?:numero de|cantidad de)\b/g,'cuantos')
+        .replace(/\b(?:que rango tiene|que rangos tiene)\b/g,'que roles tiene');
     if (/^(?:no |ejecuta |usa |aplica |banea |expulsa |silencia )/.test(q)) return null;
     const guild = ctx.guild || ctx.client?.guilds?.cache?.get(ctx.guildId);
     if (!guild || !ctx.guildId || guild.id !== ctx.guildId) return null;
