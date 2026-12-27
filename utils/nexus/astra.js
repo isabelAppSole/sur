@@ -3,7 +3,8 @@
 const {randomUUID,timingSafeEqual} = require('node:crypto');
 const {InputError,sensitive} = require('../assistant/store');
 let waiting, job, lastSeen = 0;
-const allowed = user => !!user && process.env.ASTRA_USER_ID === user;
+// Public playback is authorized by the voice owner; the reader secret stays private.
+const allowed = user => !!user;
 const configured = () => /^[A-Za-z0-9_-]{40,128}$/.test(process.env.ASTRA_SECRET || '');
 function status(user) {
     if (!allowed(user)) return 'voz estándar';
