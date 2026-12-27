@@ -5,7 +5,7 @@ const { settings } = require('./preferences');
 
 const roleActions = require('./roles');
 const {normalizeInstruction}=require('./language');
-const perms = { categoryCreate:'ManageChannels', channelLock:'ManageRoles', roleMove:'ManageRoles', roleColor:'ManageRoles', roleRename:'ManageRoles', roleAssign:'ManageRoles', roleRemove:'ManageRoles', channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
+const perms = { channelMove:'ManageChannels', channelRolePermission:'ManageRoles', categoryCreate:'ManageChannels', channelLock:'ManageRoles', roleMove:'ManageRoles', roleColor:'ManageRoles', roleRename:'ManageRoles', roleAssign:'ManageRoles', roleRemove:'ManageRoles', channelRename:'ManageChannels', roleInspect:'ViewChannel', channelCreate:'ManageChannels', roleList:'ViewChannel', roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
@@ -164,6 +164,23 @@ function createActions(memory = store, now = Date.now) {
                 plan={type:'roleMove',roleId:a.first().id,referenceId:b.first().id,above:/^(encima|ensima|arriba)$/i.test(move[2]),label:'Mover '+a.first().name+' '+move[2]+' de '+b.first().name};
             }
         }
+        if (!plan) {
+            const move=question.match(/^(?:mueve|muebe|pon|coloca) (?:este|el) canal (?:a|en) (?:la )?(?:categoría|categoria) (.+)$/iu);
+            const perm=question.match(/^(permite|permit[eé]le|deniega|impide|restaura) (?:al )?(?:rol|rolito) (.+?) (?:el permiso de )?(escribir|enviar mensajes|ver el canal|leer mensajes) (?:en este canal|aquí|aqui)$/iu);
+            if(move){
+                const channels=await ctx.guild.channels.fetch();
+                const matches=channels.filter(c=>c?.type===ChannelType.GuildCategory&&c.name.toLowerCase()===move[1].trim().toLowerCase());
+                if(matches.size!==1)throw new InputError('Indica una categoría exacta y única.');
+                plan={type:'channelMove',categoryId:matches.first().id,label:'Mover este canal a '+matches.first().name};
+            }else if(perm){
+                const roles=await ctx.guild.roles.fetch();
+                const matches=roles.filter(r=>r.name.toLowerCase()===perm[2].trim().toLowerCase());
+                if(matches.size!==1)throw new InputError('Indica un rol exacto y único.');
+                const permission=/^ver/i.test(perm[3])?'ViewChannel':/^leer/i.test(perm[3])?'ReadMessageHistory':'SendMessages';
+                const value=/^restaura/i.test(perm[1])?null:/^permit/i.test(perm[1]);
+                plan={type:'channelRolePermission',roleId:matches.first().id,permission,value,label:perm[1]+' '+perm[3]+' al rol '+matches.first().name+' en este canal'};
+            }
+        }
         if (!plan) return null;
         const owner = ctx.user.id;
         let rate = limits.get(owner);
@@ -229,6 +246,16 @@ function createActions(memory = store, now = Date.now) {
             const reason = 'Nexus · Confirmado por ' + p.owner + (plan.reason ? ' · ' + plan.reason : '');
             const editRole=await checkRoleEdit(i.guild,member,me,plan);
             switch (plan.type) {
+                case 'channelMove': {
+                    const category=await i.guild.channels.fetch(plan.categoryId,{force:true});
+                    if(category?.type!==ChannelType.GuildCategory||!category.permissionsFor(member)?.has(['ViewChannel','ManageChannels'])||!category.permissionsFor(me)?.has(['ViewChannel','ManageChannels']))throw new InputError('No podemos gestionar esa categoría.');
+                    await channel.setParent(category.id,{lockPermissions:false,reason});break;
+                }
+                case 'channelRolePermission': {
+                    const role=await i.guild.roles.fetch(plan.roleId);
+                    if(!role||role.managed||role.id===i.guild.id||me.roles.highest.comparePositionTo(role)<=0||(member.id!==i.guild.ownerId&&member.roles.highest.comparePositionTo(role)<=0)||!member.permissions.has(role.permissions)||!me.permissions.has(role.permissions)||!channel.permissionsFor(member)?.has(['ManageChannels',plan.permission])||!channel.permissionsFor(me)?.has(['ManageChannels',plan.permission]))throw new InputError('No podemos modificar ese permiso por la jerarquía o los permisos actuales.');
+                    await channel.permissionOverwrites.edit(role,{[plan.permission]:plan.value},{reason});break;
+                }
                 case 'roleMove': await editRole.setPosition(plan.position,{reason}); break;
                 case 'categoryCreate': {
                     const channels=await i.guild.channels.fetch();
