@@ -56,6 +56,15 @@ async function resolveTargets(interaction, opts) {
 }
 
 async function sendToAll(targets, buildMessage, interaction, label) {
+    const guard=require('../utils/md-blacklist');
+    const opts=interaction.options;
+    const count=guard.countLinks(opts.getString('mensaje'),opts.getSubcommand()==='embed'?opts.getString('titulo'):null,opts.getSubcommand()==='embed'?opts.getString('imagen'):null)*targets.length;
+    try {
+        if (!await guard.reserve(interaction.guildId,interaction.user.id,count))
+            return interaction.editReply({content:'Servidor en blacklist de /md por superar el límite de 100 enlaces en 24 horas. Contacta al soporte de Soledad.',embeds:[]});
+    } catch {
+        return interaction.editReply({content:'No se pudo verificar la protección antispam. No se enviaron mensajes.',embeds:[]});
+    }
     let ok = 0, fail = 0;
 
     if (targets.length > 1) {
@@ -133,6 +142,8 @@ module.exports = {
     async execute(interaction) {
         await interaction.deferReply({ flags: 64 });
 
+        if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers))
+            return interaction.editReply({content:'Este comando requiere permisos de moderación en un servidor.'});
         const sub     = interaction.options.getSubcommand();
         const opts    = interaction.options;
         const mensaje = opts.getString('mensaje');
