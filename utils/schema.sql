@@ -106,3 +106,9 @@ CREATE TABLE IF NOT EXISTS md_link_usage (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS md_link_usage_guild_time ON md_link_usage(guild_id,created_at);
+
+CREATE TABLE IF NOT EXISTS guardian_user_blacklist (
+ user_id text PRIMARY KEY, guild_id text NOT NULL, reason text NOT NULL,
+ evidence text NOT NULL DEFAULT '', actor_id text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
