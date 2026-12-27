@@ -4,6 +4,7 @@ const { guide, action } = require('./catalog');
 const { calculate, localLookup, findLesson, suggestions, excerpts, wikipedia } = require('./knowledge');
 const provider = require('../ai');
 const neural = require('./neural');
+const serverQuestions = require('./server-questions');
 const { profiles, settings, tones, lengths } = require('../nexus/preferences');
 
 const styles = {
@@ -118,6 +119,10 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
         const style = { tone: profile?.tone || config.tone, length: ctx.voice ? 'breve' : profile?.length || config.length };
         if (sensitive(question) || (attachment?.text && sensitive(attachment.text)))
             throw new InputError('Parece que hay credenciales o datos de contacto. Ocúltalos antes de volver a preguntar.');
+        if (!attachment && mode !== 'wiki') {
+            const live = serverQuestions.answer(ctx, question, session);
+            if (live) return live;
+        }
         if (attachment?.text && mode !== 'wiki' && (localOnly || !ai.enabled()))
             return { text: excerpts(question, attachment.text), kind: 'archivo local' };
         if (mode === 'wiki') {
