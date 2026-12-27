@@ -66,8 +66,13 @@ function normalizeQuestion(question) {
         .replace(/\s+/g,' ').trim();
 }
 function answer(ctx, question, session, state = {}) {
-    // Split only explicit question boundaries, never arbitrary conjunctions.
-    const parts = String(question).split(/\?\s*(?:y\s+)?(?=¿|(?:que|qué|cuanto|cuánto|cuantos|cuántos|cuando|cuándo|quien|quién|cual|cuál)\b)/i).map(p=>p.trim()).filter(Boolean);
+    if (session.serverGuildId !== ctx.guildId) {
+        delete session.serverUserId;
+        delete session.serverTopic;
+        session.serverGuildId = ctx.guildId;
+    }
+    // Split explicit boundaries and conjunctions followed by interrogative phrases.
+    const parts = String(question).split(/(?:\?\s*(?:y\s+)?(?=¿|(?:que|qué|cuanto|cuánto|cuantos|cuántos|cuando|cuándo|quien|quién|cual|cuál)\b)|\s+y\s+(?=(?:qu[eé] roles|cu[aá]nt[oa]s? (?:roles|bots|humanos|miembros)|cu[aá]ndo (?:entr[oó]|ingres[oó])|hace cu[aá]nto)\b))/i).map(p=>p.trim()).filter(Boolean);
     if (parts.length > 1 && parts.length <= 4) {
         const draft = {...session};
         const replies = parts.map(p=>answerSingle(ctx,p,draft,state));
