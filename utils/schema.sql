@@ -96,3 +96,13 @@ CREATE TABLE IF NOT EXISTS trivia_stats (
     games_played INTEGER DEFAULT 0,
     PRIMARY KEY (user_id, guild_id)
 );
+
+CREATE TABLE IF NOT EXISTS md_blacklist (
+ guild_id text PRIMARY KEY, actor_id text NOT NULL, attempted_total bigint NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS md_link_usage (
+ guild_id text NOT NULL, amount integer NOT NULL CHECK(amount>0),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS md_link_usage_guild_time ON md_link_usage(guild_id,created_at);
