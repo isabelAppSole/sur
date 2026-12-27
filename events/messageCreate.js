@@ -136,6 +136,7 @@ module.exports = {
         }
         // ────────────────────────────────────────────────────────────────
 
+        if (await require('../utils/global-blacklist').blocked(message.author.id).catch(()=>true)) return;
         if (flagged) return;
         // La conversación se atiende después de AutoMod y antes de traducir o reenviar el texto.
         if (await require('../utils/assistant/discord').handleMessage(message)) return;
