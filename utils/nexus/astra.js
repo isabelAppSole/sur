@@ -1,5 +1,6 @@
 // La referencia y el modelo permanecen en el equipo del dueño.
 // Un único turno en RAM. El lector no necesita el token de Discord.
+const {spawn} = require('node:child_process');
 const {randomUUID,timingSafeEqual} = require('node:crypto');
 const {InputError,sensitive} = require('../assistant/store');
 let waiting, job, lastSeen = 0;
@@ -8,6 +9,7 @@ const allowed = user => !!user;
 const configured = () => /^[A-Za-z0-9_-]{40,128}$/.test(process.env.ASTRA_SECRET || '');
 function status(user) {
     if (!allowed(user)) return 'voz estándar';
+    if (process.env.ASTRA_LOCAL_EXEC) return 'Astra · sintetizador local configurado (sin verificar)';
     if (!configured()) return 'Astra · falta configurar el secreto';
     return Date.now()-lastSeen < 35000 ? 'Astra · lector conectado' : 'Astra · lector desconectado';
 }
@@ -30,7 +32,26 @@ function dispatch() {
     send(waiting,200,JSON.stringify({id:job.id,text:job.text}));
     waiting = null;
 }
+let localBusy = false;
+async function localRender(text, signal) {
+    if (localBusy) throw new InputError('Astra está leyendo otro texto.');
+    signal?.throwIfAborted();
+    localBusy = true;
+    try {
+        return await new Promise((resolve,reject) => {
+            const child = spawn(process.env.ASTRA_LOCAL_EXEC, [], {stdio:['pipe','pipe','ignore'], signal, timeout:120000, killSignal:'SIGKILL'});
+            const chunks = []; let size = 0;
+            child.stdin.on('error',()=>{});
+            child.stdout.on('data', chunk => { size += chunk.length; if(size > 3000000) child.kill('SIGKILL'); else chunks.push(chunk); });
+            child.once('error',()=>reject(new InputError('No pude iniciar el sintetizador local de Astra.')));
+            child.once('close', code => { const audio = Buffer.concat(chunks); if(code !== 0 || size > 3000000 || !validAudio(audio)) reject(new InputError('Astra local no produjo audio compatible.')); else resolve(audio); });
+            child.stdin.end(text, 'utf8');
+        });
+    } finally { localBusy = false; }
+}
 async function render(text,signal) {
+    if (sensitive(text)) throw new InputError('Oculta los datos sensibles antes de usar la voz personal.');
+    if (process.env.ASTRA_LOCAL_EXEC) return localRender(text,signal);
     if (!configured()) throw new InputError('Revisa ASTRA_SECRET en el alojamiento.');
     if (sensitive(text)) throw new InputError('Oculta los datos sensibles antes de usar la voz personal.');
     if (job) throw new InputError('Astra está leyendo otro texto. Espera a que termine.');
