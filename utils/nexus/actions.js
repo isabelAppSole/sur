@@ -8,16 +8,16 @@ const allowedMentions = { parse: [], repliedUser: false };
 
 // Solo una instrucción explícita del autor. No se ejecutan salidas del modelo, adjuntos o audio.
 function parse(text) {
-    const raw = text.trim().replace(/^(?:por favor[ ,]+|puedes |podrías )/iu, '');
+    const raw = text.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu, '').replace(/[.!?]+$/, '');
     if (raw.length > 680 || /[\n\r]/.test(raw)) return null;
     const history = raw.match(/^(?:consulta|muestra|muéstrame|ver) (?:el )?(?:historial|sanciones|antecedentes) (?:de )?<@!?(\d{17,20})>$/iu);
     if (history) return {type:'history', target:history[1], label:'Consultar historial de moderación'};
     const unban = raw.match(/^(?:desbanea|quita el ban a)\s+(?:a\s+)?(?:<@!?(\d{17,20})>|(\d{17,20}))$/iu);
     if (unban) return {type:'unban', target:unban[1] || unban[2], label:'Retirar ban al usuario ' + (unban[1] || unban[2])};
-    const mod = raw.match(/^(banea|expulsa|silencia|mutea|quita el silencio a|desmutea)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+durante\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
+    const mod = raw.match(/^(banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|quita el silencio a|desmutea|desmutear)\s+(?:a\s+)?<@!?(\d{17,20})>(?:\s+durante\s+(\d{1,5})\s*(min(?:utos?)?|h(?:oras?)?|d(?:ías?)?))?(?:\s+por\s+(.+))?$/iu);
     if (mod) {
         const verb = mod[1].toLowerCase();
-        const type = verb === 'banea' ? 'ban' : verb === 'expulsa' ? 'kick' : /^(silencia|mutea)$/.test(verb) ? 'timeout' : 'untimeout';
+        const type = /^bane/.test(verb) ? 'ban' : /^expuls/.test(verb) ? 'kick' : /^(silencia|mutea)/.test(verb) ? 'timeout' : 'untimeout';
         const duration = Number(mod[3] || 0) * (/^h/i.test(mod[4] || '') ? 3600000 : /^d/i.test(mod[4] || '') ? 86400000 : 60000);
         if (type === 'timeout' && (!duration || duration > 2419200000)) throw new InputError('Indica una duración de 1 minuto a 28 días.');
         if (type !== 'timeout' && duration) throw new InputError('Por ahora solo el silencio admite duración.');
@@ -88,9 +88,9 @@ function createActions(memory = store, now = Date.now) {
         if (!settings(await memory.get(ctx.guildId)).actions) throw new InputError('Las acciones están desactivadas en este servidor.');
         authorize(ctx.channel, ctx.member, ctx.guild.members.me, plan);
         if (plan.type === 'history') {
-            if (!ctx.private) throw new InputError('Consulta el historial usando privado:true.');
+            if (!ctx.private) throw new InputError('Consulta el historial con /ia y privado:true.');
             const state = await memory.get(ctx.guildId);
-            const rows = (state.nexusModeration || []).filter(x => x.target === plan.target).slice(-10).reverse();
+            const rows = (state.nexusModeration || []).filter(x => x.target === plan.target && x.at >= now() - 90 * 86400000).slice(-10).reverse();
             return {allowedMentions, content: rows.length ? '**Historial de Nexus**\n' + rows.map(x => new Date(x.at).toISOString().slice(0,10) + ' · ' + x.type).join('\n') : 'No hay sanciones registradas por Nexus para ese usuario.'};
         }
         await checkTarget(ctx.guild, ctx.member, ctx.guild.members.me, plan);
@@ -149,7 +149,7 @@ function createActions(memory = store, now = Date.now) {
                     });
                 } catch (err) { historyFailed = true; console.warn('Nexus moderation history:', err.code || err.name); }
             }
-            if (target) await target.send({content:'Moderación en ' + i.guild.name + ': ' + plan.label, allowedMentions}).catch(()=>{});
+            if (target) void target.send({content:'Moderación en ' + i.guild.name + ': ' + plan.label, allowedMentions}).catch(()=>{});
             return finish('✓ Acción completada · ' + escapeMarkdown(plan.label) + (historyFailed ? '\nNo pude guardar el historial.' : ''));
         } catch (err) { return finish(err instanceof InputError ? err.message : 'No pude confirmar el cambio. Comprueba el canal y sus permisos.'); }
     }
