@@ -4,6 +4,7 @@ const { store, sensitive, InputError } = require('../assistant/store');
 const { settings } = require('./preferences');
 
 const roleActions = require('./roles');
+const {normalizeInstruction}=require('./language');
 const perms = { roleCreate:'ManageRoles', slow: 'ManageChannels', topic: 'ManageChannels', poll:'SendPolls', pin:'PinMessages', ban:'BanMembers', kick:'KickMembers', timeout:'ModerateMembers', untimeout:'ModerateMembers', unban:'BanMembers', history:'ModerateMembers' };
 const allowedMentions = { parse: [], repliedUser: false };
 
@@ -80,6 +81,7 @@ function createActions(memory = store, now = Date.now) {
     const pending = new Map(), limits = new Map();
     async function preview(ctx, question) {
         if (!ctx.guildId || ctx.voice || ctx.hasFile || !['auto','local'].includes(ctx.mode)) return null;
+        question = normalizeInstruction(question);
         let plan = roleActions.parseRole(question) || parse(question);
         if (!plan) {
             const raw = question.trim().replace(/^(?:(?:soledad|nexus)[,: ]+|por favor[ ,]+|puedes |podrías |quiero que )+/iu,'').replace(/[.!?]+$/,'');
