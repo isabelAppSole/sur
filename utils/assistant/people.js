@@ -109,6 +109,7 @@ async function people({ctx,question,session,state,memory,now,valid,search}) {
     if (pending?.stage==='choice') {
         if (pending.figure && /^(?:la|el) (?:cantante|artista|futbolista|escritor|filosofo)$/.test(q.replace(/^[a-z]+ (la|el) /,'$1 ')))
             return celebrity(lookup(norm(pending.figure))[0]);
+        if (q==='si' && pending.id && !pending.figure) return show(pending.id);
         if (q==='si' && pending.figure) {
             remember(pending);
             return local('¿'+pending.figure+' o la persona del servidor? Responde con el nombre completo o «de aquí».');
@@ -169,7 +170,7 @@ async function people({ctx,question,session,state,memory,now,valid,search}) {
     for (const member of guild.members.cache.values()) {
         const variants=names(member);
         if (variants.includes(name)) exact.add(member.id);
-        else if (name.length>=5 && variants.some(n=>closeName(name,n))) near.add(member.id);
+        else if (variants.some(n => (name.length >= 3 && n.startsWith(name) && /^[^\p{L}\p{N}_]/u.test(n.slice(name.length))) || (name.length>=5 && closeName(name,n)))) near.add(member.id);
     }
     const candidates=exact.size ? exact : near;
     if (candidates.size>1) {
