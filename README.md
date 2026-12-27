@@ -31,7 +31,7 @@ El intérprete usa reglas para estas cuatro acciones. Las respuestas del modelo,
 
 ### Voz
 
-- **Escuchar** o `/nexus leer texto:Hola, soy Soledad` genera un WAV privado con eSpeak NG en español latino. Lee hasta 700 caracteres en el servidor del bot. Omite enlaces y bloques de código.
+- **Escuchar** o `/nexus leer texto:Hola, soy Soledad` genera un WAV privado con la voz sintética de Astra Mini. Lee hasta 700 caracteres en el servidor del bot. Omite enlaces y bloques de código.
 - `/nexus audio` con una nota de hasta 6 MiB y 90 segundos y `aceptar:true` devuelve una respuesta privada en texto y audio. Se admiten OGG, WAV, MP3, M4A, WebM, FLAC y MP4. FFmpeg extrae el audio en memoria antes de enviarlo a Groq.
 - Para `/nexus hablar aceptar:true` entra en un canal de voz normal donde tú y el bot puedan ver el canal, conectarse y hablar. Espera «Habla ahora». Se procesa un turno de tu cuenta de hasta 20 segundos. **Los presentes oirán la respuesta**. Soledad se desconecta al terminar. Usa `/nexus detener` para cancelar.
 - Cada nota o turno requiere aceptación y transcripción por Groq. Hay un máximo de 12 solicitudes de transcripción por minuto por servidor. Nexus no guarda grabaciones en su base de datos. El texto de la conversación por voz usa una sesión temporal separada. Los mensajes y archivos entregados a Discord siguen sujetos a su propia conservación.
@@ -132,8 +132,14 @@ En el canal de `/aqui` o mediante `/ia`, mantén el mismo usuario, canal, modo y
 - Si «Taylor» admite varias interpretaciones, contesta «la cantante» o «la de aquí». En Automático puedes pedir «buscar en Wikipedia» para ampliar una consulta pública. La búsqueda envía el nombre elegido a Wikipedia. Los ID y las fichas se resuelven localmente en el bot con verificación en Discord.
 - Prueba «q es fotosintseis» y luego «dame un ejemplo». Los temas con ejemplos y las biografías están incluidos en el código. Guardar una ficha actualiza la memoria del servidor sin entrenar el modelo neuronal.
 
-### Lector personal de Astra Mini
+### Astra Mini local para todos
 
-El lector privado ejecuta Pocket TTS en el PC del titular. El bot conserva la voz estándar para los demás. Para habilitarlo configura `NEXUS_PANEL_URL` con el origen HTTPS propio del bot y usa `ASTRA_USER_ID` y `ASTRA_SECRET` generados por el lector. El proceso escucha en `PORT` o, en un despliegue HTTPS sin puerto explícito, en `SERVER_PORT` o 3000. Mantén el secreto y los archivos de voz fuera de GitHub. El lector solo necesita conexiones salientes.
+Extrae la carpeta privada `astra-local/` junto a `index.js` en Linux x86-64 con glibc 2.36 o superior. No subas el paquete a GitHub. La carpeta contiene la representación neuronal de la voz y permite reproducirla. Mantenla fuera de cualquier directorio web.
 
-Prueba `/nexus estado` y `/nexus leer`. La síntesis personal se aplica también a Escuchar, notas y turnos en canal. El lector recibe el texto de lectura y devuelve audio sintético. Si está desconectado, la cuenta autorizada recibe un aviso. Para desactivarlo elimina ambas variables de Astra y reinicia.
+El inicio detecta el binario, recupera su permiso de ejecución y asigna `ASTRA_LOCAL_EXEC` en el proceso. La instalación también puede validarse con `sh scripts/install-astra.sh` después de extraer el ZIP, o pasando la ruta del ZIP como argumento en una instalación nueva. No se necesita un archivo .env de voz, Python, un equipo externo ni una clave de síntesis. Una ruta personalizada puede usarse si falta la carpeta integrada.
+
+Reinicia Soledad y prueba `/nexus estado`, `/nexus leer` y Escuchar. Todos los usuarios con acceso a las funciones de voz habilitadas en su servidor usan la misma voz sintética. Se procesa una lectura a la vez en un hilo de CPU. Al terminar se libera el motor. Si falta la voz se muestra un error. La transcripción de entrada para notas y canales sigue usando Groq con consentimiento.
+
+El paquete incluye ONNX Runtime 1.21, SentencePiece y cuatro grafos con pesos INT8 y operaciones de precisión mixta. El estado de la voz se calcula una vez con el codificador original y el modelo principal cuantizado. La instalación de producción prescinde del WAV y del codificador. No modifiques el orden de los tensores ni mezcles estados de otros modelos.
+
+Para reconstruir los recursos, usa en un entorno de preparación con RAM suficiente `python3 scripts/prepare-astra.py archivo.zip original` y luego `python3 scripts/quantize-astra.py original preparado`. Para compilar el ejecutable consulta `scripts/build-astra.sh`. El diagnóstico `node scripts/measure-astra.cjs` lee una lista JSON de textos por la entrada estándar y carga el bot con el inicio de Discord simulado. No realiza una conexión real al servidor.

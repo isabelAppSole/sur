@@ -213,9 +213,12 @@ test('el canal de alertas se comprueba al publicar, sin copiar el mensaje ni env
     assert.doesNotMatch(sent[0].content,/premio\.invalid/);
 });
 
-test('lectura local española, codificación a Opus y recepción limitada al participante', async () => {
+test('PCM a Opus y recepción limitada al participante', async () => {
     const voice = require('@discordjs/voice');
-    const audio = await synthesize('Hola, soy Soledad.');
+    // La CI pública no contiene la voz. Prueba el códec con una onda de control.
+    const source=Buffer.alloc(48000);
+    for(let n=0;n<24000;n++) source.writeInt16LE(Math.round(3000*Math.sin(n/12)),2*n);
+    const audio=wav(source,24000,1);
     assert.equal(audio.toString('ascii',0,4),'RIFF');
     const pcm = stereo(audio);
     assert.ok(pcm.length > 38400 && pcm.length % 3840 === 0);

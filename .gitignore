@@ -11,3 +11,10 @@ ajustes-privados.json
 Bot-Hosting-PRIVADO.txt
 mi-voz.wav
 Soledad-Astra-Privado.zip
+
+# Motor y representación privada de la voz
+astra-local/
+state.dat
+voice.npy
+Astra*.zip
+Soledad-Astra*.zip

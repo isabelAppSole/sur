@@ -286,7 +286,7 @@ test('el enlace oficial queda en el pie sin tarjeta de invitación ni otro conta
     for (const text of ['Hay 3 miembros.', 'x'.repeat(2500)]) {
         const response = payload({text, kind:'datos del servidor', tag:'x'}, ctx);
         assert.equal(response.flags, MessageFlags.SuppressEmbeds);
-        assert.ok(response.content.endsWith('[Servidor oficial ↗](https://discord.gg/XRD7S6gRHu)'));
+        assert.ok(response.content.endsWith('[Servidor oficial ↗](<https://discord.gg/XRD7S6gRHu>)'));
         assert.ok(response.components.length);
     }
 });

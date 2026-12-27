@@ -1,7 +1,5 @@
 const astra = require('./astra');
-const { Worker } = require('node:worker_threads');
 const { Readable } = require('node:stream');
-const { join } = require('node:path');
 const { existsSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
@@ -11,7 +9,6 @@ const { engine } = require('../assistant/engine');
 const ai = require('../ai');
 
 const active = new Map(), cooldown = new Map(), notes = new Map(), usage = new Map();
-let workers = 0;
 function speakable(text) {
     return text.replace(/```[\s\S]*?(?:```|$)/g, ' bloque de código. ').replace(/https?:\/\/\S+|<[^>]+>/g,' ')
         .replace(/[*_~#`|\[\]\u0000]/g,' ').replace(/\s+/g,' ').trim();
@@ -19,23 +16,7 @@ function speakable(text) {
 async function synthesize(text,user,signal) {
     const phrase = speakable(text);
     if (!phrase) throw new InputError('Elige un mensaje que tenga texto para leer.');
-    if (astra.allowed(user)) return astra.render(phrase.slice(0,700),signal);
-    if (workers >= 2) throw new InputError('Estoy leyendo otro mensaje. Inténtalo en unos segundos.');
-    workers++;
-    try {
-        return await new Promise((resolve,reject) => {
-            const job = new Worker(join(__dirname,'speech-worker.js'), { workerData:phrase.slice(0,700), env:{} });
-            const end = data => {
-                clearTimeout(timer);
-                job.terminate().catch(()=>{});
-                if (!data || data.length < 45) reject(new InputError('No pude sintetizar el mensaje.'));
-                else resolve(Buffer.from(data));
-            };
-            const timer = setTimeout(()=>end(null),10000);
-            job.once('message',end);
-            job.once('error',()=>end(null));
-        });
-    } finally { workers--; }
+    return astra.render(phrase.slice(0,700),signal);
 }
 
 function wav(pcm, sampleRate = 48000, channels = 2) {
@@ -84,7 +65,7 @@ async function readAloud(i, text) {
     await check(i,false);
     if (sensitive(text)) throw new InputError('Oculta los datos sensibles antes de pedir la lectura.');
     const file = await synthesize(text,i.user.id);
-    return { content: speakable(text).length > 700 ? 'Lectura de los primeros 700 caracteres.' : astra.allowed(i.user.id) ? 'Soledad · voz sintética de Astra Mini' : 'Lectura local · Soledad',
+    return { content: speakable(text).length > 700 ? 'Lectura de los primeros 700 caracteres.' : 'Soledad · voz sintética de Astra Mini',
         files:[{ attachment:file, name:'Soledad.wav' }] };
 }
 
@@ -213,7 +194,7 @@ async function live(i) {
     const { signal } = controller;
     const session = { controller, user:i.user.id, channel:channel.id };
     active.set(key,session);
-    const watchdog = setTimeout(()=>controller.abort(),astra.allowed(i.user.id) ? 165000 : 85000);
+    const watchdog = setTimeout(()=>controller.abort(),230000);
     let connection, player;
     const release = () => {
         player?.stop(true);
@@ -245,7 +226,7 @@ async function live(i) {
         connection.subscribe(player);
         player.play(voice.createAudioResource(Readable.from([stereo(reply.sound)]),{inputType:voice.StreamType.Raw}));
         await voice.entersState(player,voice.AudioPlayerStatus.Playing,6000);
-        await voice.entersState(player,voice.AudioPlayerStatus.Idle,60000);
+        await voice.entersState(player,voice.AudioPlayerStatus.Idle,68000);
         if (signal.aborted) throw new InputError('Se detuvo el turno.');
         return {content:reply.text.slice(0,1900),allowedMentions:{parse:[]}};
     } catch (error) {

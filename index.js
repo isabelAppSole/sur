@@ -8,6 +8,7 @@ const config = require("./config");
 const { prepareDatabase } = require('./utils/postgres');
 const { startupIntents } = require('./utils/nexus/platform');
 async function start() {
+    console.log('Voz ·',require('./utils/nexus/astra').status());
     const [intents] = await Promise.all([startupIntents(config.token), prepareDatabase()]);
     const { store } = require('./utils/assistant/store');
     await store.ensure().then(() => console.log('Nexus · Memoria en ' + store.storage))
