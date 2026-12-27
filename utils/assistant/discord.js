@@ -5,7 +5,10 @@ const { getLanguage } = require('../i18n');
 const { enabled } = require('../ai');
 const { actions } = require('../nexus/actions');
 const { profiles } = require('../nexus/preferences');
-const language = guildId => process.env.DATABASE_URL ? getLanguage(guildId) : 'es';
+const language = async guildId => {
+    try { return process.env.DATABASE_URL ? await getLanguage(guildId) : 'es'; }
+    catch (err) { console.warn('IA language:', err.code || err.name); return 'es'; }
+};
 
 const allowedMentions = { parse: [], repliedUser: false };
 const types = ['image/jpeg', 'image/png', 'image/webp'];
@@ -84,7 +87,10 @@ function payload(result, ctx) {
         ...(long ? { files: [{ attachment: Buffer.from(full, 'utf8'), name: 'Soledad.md' }] } : {}),
     };
 }
-const failure = err => ({ content: err instanceof InputError ? err.message : 'No pude completar la consulta. Inténtalo de nuevo en unos segundos.', allowedMentions });
+const failure = err => {
+    if (!(err instanceof InputError)) console.error('IA error:', err.code || err.name, 'status:', err.status || '-');
+    return { content: err instanceof InputError ? err.message : 'No pude completar la consulta. Revisa la consola del bot.', allowedMentions };
+};
 
 function context(i, mode, hidden) {
     return { guildId: i.guildId, channelId: i.channelId, user: i.user, client: i.client, guild: i.guild,
@@ -103,7 +109,11 @@ async function slash(i) {
         const ctx = context(i, mode, hidden);
         ctx.hasFile = !!file;
         const question = i.options.getString('pregunta', true);
-        const proposal = await actions.preview(ctx, question);
+        const proposal = await actions.preview(ctx, question).catch(err => {
+            if (err instanceof InputError) throw err;
+            console.warn('IA action preview:', err.code || err.name);
+            return null;
+        });
         if (proposal) return await i.editReply(proposal);
         ctx.lang = await language(i.guildId);
         const result = await engine.ask(ctx, {
