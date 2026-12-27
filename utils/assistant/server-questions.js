@@ -46,6 +46,8 @@ function answer(ctx, question, session) {
     if (!guild || !ctx.guildId || guild.id !== ctx.guildId) return null;
     let userId = question.match(/<@!?(\d{17,20})>/)?.[1];
     const roleId = question.match(/<@&(\d{17,20})>/)?.[1];
+    const contextual = /^(?:y |tambien )?(?:que roles tiene|cuando entro|hace cuanto esta en discord|desde cuando esta aqui|cuantos roles tiene)(?: el| ella)?$/.test(q);
+    if (!userId && contextual && session.serverUserId && guild.members.cache.has(session.serverUserId)) userId = session.serverUserId;
     const personalQuery = /\b(discord|cuenta|entro|ingreso|unio|llego|roles tiene|se llaman|mismo nombre|baneado|hace cuanto|desde cuando)\b/.test(q);
     if (!userId && personalQuery) {
         const clean = value => String(value || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -71,6 +73,7 @@ function answer(ctx, question, session) {
         }
     }
     const target = userId ? guild.members.cache.get(userId) : ctx.member;
+    if (userId && target) session.serverUserId = userId;
     const result = text => ({text,kind:'datos del servidor'});
     const full = guild.members.cache.size === guild.memberCount;
     const count = /\b(cuant[oa]s?|numero|cantidad|total)\b/.test(q);
@@ -124,6 +127,7 @@ function answer(ctx, question, session) {
         const visible = guild.channels.cache.filter(c=>c.permissionsFor?.(ctx.member)?.has(PermissionFlagsBits.ViewChannel) && c.permissionsFor?.(guild.members.me)?.has(PermissionFlagsBits.ViewChannel));
         return result('Puedo identificar **'+visible.size+' canales** visibles para ambos en mi caché actual.');
     }
+    if (count && /\broles\b/.test(q) && /\b(tiene|tengo)\b/.test(q)) return result(target?.roles ? 'Tiene **'+target.roles.cache.filter(r=>r.id!==guild.id).size+' roles** adicionales.' : 'No encuentro a esa persona.');
     if (count && /\broles\b/.test(q)) return result('Hay **'+guild.roles.cache.filter(r=>r.id!==guild.id).size+' roles** registrados en mi caché, sin contar @everyone.');
     if (/^(?:como se llama|cual es el nombre de) (?:este |el )?(?:servidor|server)$/.test(q)) return result('Este servidor se llama '+guild.name+'.');
     if (/^(?:cuando se creo|cuando fue creado|que antiguedad tiene) (?:este |el )?(?:servidor|server)$/.test(q)) return result('El servidor fue creado el <t:'+Math.floor(guild.createdTimestamp/1000)+':D>.');
