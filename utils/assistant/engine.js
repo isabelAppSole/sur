@@ -3,6 +3,7 @@ const { store, norm, sensitive, InputError } = require('./store');
 const { guide, action } = require('./catalog');
 const { calculate, localLookup, findLesson, suggestions, excerpts, wikipedia } = require('./knowledge');
 const provider = require('../ai');
+const neural = require('./neural');
 const { profiles, settings, tones, lengths } = require('../nexus/preferences');
 
 const styles = {
@@ -164,6 +165,10 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             };
         }
         if (localOnly || !ai.enabled()) {
+            if (!attachment && neural.enabled()) {
+                const generated = await neural.complete(question, session.localHistory || []);
+                if (generated && !sensitive(generated)) return {text:generated, kind:'modelo neuronal local'};
+            }
             if (attachment) throw new InputError('Para analizar adjuntos se necesita Groq y un modo que permita la nube.');
             return { text: 'No encontré una respuesta local. Puedo ayudarte con los comandos, operaciones y temas de mi biblioteca. La administración puede enseñarme esta respuesta con `/memoria ensenar`.' +
                 (localOnly ? '' : ' Para preguntas abiertas falta configurar Groq.'), kind: 'local' };
@@ -220,6 +225,9 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             if (result.kind === 'Groq' && !request.attachment) {
                 s.history = [...s.history, { role: 'user', content: question.slice(0, 1100) },
                     { role: 'assistant', content: result.text.slice(0, 1900) }].slice(-12);
+            }
+            if (result.kind === 'modelo neuronal local' && !request.attachment) {
+                s.localHistory = [...(s.localHistory || []), {role:'user',content:question.slice(0,500)}, {role:'assistant',content:result.text.slice(0,900)}].slice(-4);
             }
             s.command = result.command;
             s.options = result.options;
