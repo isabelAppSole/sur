@@ -86,6 +86,21 @@ const base = [
     ['JavaScript', 'JavaScript es un lenguaje que permite trabajar en navegadores y en servidores con Node.js. Este bot usa eventos para ejecutar funciones cuando llega un mensaje o un comando.'],
 ].map(([title, text]) => ({ title, text }));
 
+base.push(...[
+['Ontología metafísica ser existencia','La ontología estudia qué significa existir y qué tipos de entidades existen. Distingue, por ejemplo, entre objetos físicos, propiedades y relaciones. No existe consenso sobre si todos estos tipos tienen el mismo modo de ser.'],
+['Aristóteles potencia acto dinamis energeia','La potencia es una capacidad real de llegar a ser o actuar; el acto es su realización. Una semilla puede convertirse en árbol, pero necesita condiciones adecuadas. La distinción explica el cambio sin reducirlo a una aparición desde la nada.'],
+['Heidegger ser tiempo existencia','Heidegger distingue el ser de los entes y analiza la existencia humana como ser-en-el-mundo. La temporalidad, la comprensión y la finitud son centrales en Ser y tiempo. Su proyecto no equivale simplemente a la metafísica aristotélica.'],
+['Epistemología conocimiento verdad','La epistemología examina qué cuenta como conocimiento, qué justifica una creencia y cómo distinguir evidencia de opinión. Una creencia verdadera puede ser verdadera por casualidad; por eso la justificación importa.'],
+['Ética moral','La ética estudia cómo debemos actuar. El consecuencialismo evalúa resultados, la deontología deberes y la ética de la virtud el carácter. Pueden llegar a conclusiones distintas ante un mismo caso.'],
+['Python programación','Python usa indentación para delimitar bloques. Ejemplo: print(sum([1, 2, 3])) devuelve 6. Las funciones permiten reutilizar operaciones y las excepciones manejar errores.'],
+['SQL PostgreSQL bases datos','SQL permite consultar y modificar datos relacionales. SELECT recupera filas, INSERT añade registros y UPDATE modifica registros. Usa parámetros en lugar de concatenar entradas del usuario para prevenir inyección SQL.'],
+['Git GitHub repositorio','Git registra versiones del código. Un commit guarda un cambio, una rama permite trabajar de forma aislada y una fusión combina cambios. GitHub aloja repositorios y facilita la revisión.'],
+['Algoritmos complejidad','Un algoritmo es una secuencia finita de pasos para resolver un problema. La notación O grande describe cómo crece el costo con el tamaño de la entrada. Una búsqueda lineal es O(n); una binaria sobre datos ordenados es O(log n).'],
+['Redes neuronales aprendizaje automático','Una red neuronal transforma entradas mediante capas de parámetros aprendidos. El entrenamiento ajusta esos parámetros para reducir una función de pérdida. Recuperar documentos no equivale a entrenar una red.'],
+['Física energía movimiento','La energía es una magnitud que se conserva en un sistema aislado. La energía cinética clásica es mv²/2. La fuerza neta produce aceleración según F=ma en mecánica newtoniana.'],
+['Biología evolución selección natural','La selección natural ocurre cuando diferencias hereditarias influyen en la reproducción. Las poblaciones cambian a través de generaciones; los individuos no evolucionan genéticamente por necesidad.'],
+['Matemáticas lógica argumentos','Un argumento deductivo válido garantiza que si sus premisas son verdaderas, su conclusión también lo es. La validez no garantiza que las premisas sean verdaderas. Un contraejemplo basta para refutar una afirmación universal.']
+].map(([title,text])=>({title,text})));
 let library;
 async function readLibrary() {
     const rows = [...base];
@@ -94,7 +109,7 @@ async function readLibrary() {
         const file = await open(process.env.IA_LIBRARY_PATH, 'r');
         try {
             for await (const line of file.readLines()) {
-                if (rows.length >= 10007) break;
+                if (rows.length >= 2000) break;
                 if (!line || line.length > 50000) continue;
                 let item;
                 try { item = JSON.parse(line); } catch { continue; }
@@ -116,12 +131,12 @@ async function localLookup(question) {
     let best = null, score = 0, tied = false;
     for (const row of await library) {
         const common = [...target].filter(word => row.words.has(word)).length;
-        if (common !== target.size || !common) continue;
-        const value = common / row.words.size;
+        if (!common || common / target.size < 0.65) continue;
+        const value = 2 * common / (target.size + row.words.size);
         if (value > score) { score = value; best = row; tied = false; }
         else if (value === score) tied = true;
     }
-    if (!best || tied || score < 0.5) return null;
+    if (!best || tied || score < 0.32) return null;
     return '**' + best.title + '**\n' + best.text + (best.source ? '\n<' + best.source + '>' : '');
 }
 
