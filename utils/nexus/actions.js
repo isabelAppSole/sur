@@ -112,7 +112,7 @@ function createActions(memory = store, now = Date.now) {
         if (!ctx.guildId || ctx.voice || ctx.hasFile) return null;
         // Explicit moderation requests must not fall through to command help in other AI modes.
         const explicitModeration = /^(?:banea|banear|expulsa|expulsar|silencia|silenciar|mutea|mutear|desmutea|desmutear|desbanea)\s+/iu.test(normalizeInstruction(question));
-        if (!['auto','local'].includes(ctx.mode) && !explicitModeration) return null;
+        if (ctx.mode === 'wiki') return null; // Las órdenes explícitas funcionan también en estudio, código y análisis.
         question = normalizeInstruction(question);
         let plan = roleActions.parseRole(question) || parse(question);
         if (!plan) {
