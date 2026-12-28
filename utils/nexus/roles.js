@@ -18,10 +18,13 @@ function parseRole(text){
  const m=raw.match(/^(?:crea|crear|creame|créame|cr[eé]a|creea|cera|krea|creaeme|haz|h[aá]zme|genera|añade|agrega)\s+(?:(?:un|el|nuevo)\s+)*(?:rol|roll|rrol|rolito|rolesito|rolecito)\s+(?:(?:con\s+)?nombre\s+|llamad[oa]\s+|que se llame\s+)?(.+)$/iu);
  if(!m)return null;
  let rest=m[1],reference=null,side=null,color=0;
+ let leadingColor=false;
  const pos=rest.match(/\s+(?:y\s+)?(?:(?:ponlo|ponelo|col[oó]calo|ub[ií]calo|dejalo|déjalo|ponle)\s+)?(encima|ensima|arriba|arribita|debajo|devajo|abajo|abajito)\s+(?:del|de)\s+(?:rol\s+)?(.+)$/iu);
  if(pos){side=/^(encima|ensima|arriba|arribita)$/i.test(pos[1])?'above':'below';reference=pos[2].trim();rest=rest.slice(0,pos.index);}
+ const leading=rest.match(/^(?:(?:de\s+)?color\s+)?([\w#áéíóú]+)\s+(?:llamad[oa]|que se llame|con nombre)\s+(.+)$/iu);
+ if(leading){color=parseColor(leading[1]);rest=leading[2];leadingColor=true;}
  const col=rest.match(/\s+(?:y\s+)?(?:(?:ponle|ponele|dale|p[oó]nlo|pintalo)\s+)?(?:(?:de|con)\s+)?(?:color|kolor|clor|colorcito|colr)\s+([\w#áéíóú]+)$/iu);
- if(col){color=parseColor(col[1]);rest=rest.slice(0,col.index);}
+ if(col){const parsed=parseColor(col[1]);if(leadingColor&&parsed!==color)throw new InputError('Indica un solo color para el rol.');color=parsed;rest=rest.slice(0,col.index);}
  if(/\s(?:y\s+)?(?:ponle|ponlo|color|encima|debajo|permisos|administrador)\s/i.test(rest))throw new InputError('No entendí todos los detalles del rol. Indica nombre, color y posición.');
  const name=rest.trim().replace(/^["«]|["»]$/g,'');
  if(!name||name.length>100||/[@<>]/.test(name))throw new InputError('Indica un nombre de rol válido.');
