@@ -149,10 +149,12 @@ async function localLookup(question, expand = false, skipComparison = false) {
     }
     if (question.length > 180) return null;
     const intent = norm(question);
-    const detailed = /\b(?:detalladamente|a fondo|mas detalle|explicacion completa|profundiza)\b/.test(intent);
+    const beginner = /\b(?:para principiantes|desde cero|de forma sencilla|como principiante|en palabras simples)\b/.test(intent);
+    const advanced = /\b(?:nivel avanzado|nivel tecnico|en profundidad|nivel universitario)\b/.test(intent);
+    const detailed = advanced || /\b(?:detalladamente|a fondo|mas detalle|explicacion completa|profundiza)\b/.test(intent);
     const brief = /\b(?:brevemente|resumen|en pocas palabras|resumido)\b/.test(intent);
     const example = /\b(?:ejemplo|ejemplos)\b/.test(intent);
-    const target = terms(norm(question).replace(/\b(?:a fondo|mas detalle|explicacion completa|profundiza|en pocas palabras|resumido|resumen|ejemplos?|con)\b/g,' ').replace(/\b(?:q|ke|k)\b/g,'que').replace(/\b(?:sole|soledad|plis|porfa|oye|podrias|explicame|explica|hablame|cuentame|fue|era|decia|pensaba|definicion|concepto|brevemente|detalladamente)\b/g,' ').replace(/^(?:oye |porfa |plis )*(?:q|ke|k|que) (?:es|ez|son) /,'').replace(/ (?:plis|porfa)$/,''));
+    const target = terms(norm(question).replace(/\b(?:para principiantes|desde cero|de forma sencilla|como principiante|en palabras simples|nivel avanzado|nivel tecnico|en profundidad|nivel universitario)\b/g,' ').replace(/\b(?:a fondo|mas detalle|explicacion completa|profundiza|en pocas palabras|resumido|resumen|ejemplos?|con)\b/g,' ').replace(/\b(?:q|ke|k)\b/g,'que').replace(/\b(?:sole|soledad|plis|porfa|oye|podrias|explicame|explica|hablame|cuentame|fue|era|decia|pensaba|definicion|concepto|brevemente|detalladamente)\b/g,' ').replace(/^(?:oye |porfa |plis )*(?:q|ke|k|que) (?:es|ez|son) /,'').replace(/ (?:plis|porfa)$/,''));
     if (!target.size || target.size > 10) return null;
     library ??= readLibrary().catch(() => { console.warn('IA · No se pudo abrir la biblioteca adicional.'); return base; })
         .then(rows => rows.map(row => ({ ...row, words: terms(row.title) })));
@@ -190,13 +192,15 @@ async function localLookup(question, expand = false, skipComparison = false) {
     const sentences = best.text.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) || [best.text];
     const body = brief ? sentences[0].trim() : best.text;
     const sections = ['**' + best.title + '**', body];
-    if (!brief && (example || detailed) && best.example) sections.push('**Ejemplo práctico**\n' + best.example);
+    if (!brief && (example || detailed || beginner) && best.example) sections.push('**Ejemplo práctico**\n' + best.example);
     if (detailed && !brief) {
         const related = rows.filter(row => row !== best && [...best.words].some(word => row.words.has(word)))
             .sort((a,b) => [...best.words].filter(w=>b.words.has(w)).length - [...best.words].filter(w=>a.words.has(w)).length)
             .slice(0,2);
         if (related.length) sections.push('**Conceptos relacionados**\n' + related.map(row => '• **' + row.title + ':** ' + row.text + (row.source ? ' <'+row.source+'>' : '')).join('\n'));
     }
+    if (advanced) sections.push('**Para profundizar:** identifica los supuestos de esta explicación y contrástalos con un caso concreto. La biblioteca local ofrece una introducción, no una exposición técnica exhaustiva.');
+    if (beginner && !best.example && !brief) sections.push('Si algún término no queda claro, puedes preguntarme por su significado por separado.');
     if (best.source) sections.push('<' + best.source + '>');
     return sections.join('\n\n');
 }
