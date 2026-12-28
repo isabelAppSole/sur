@@ -246,138 +246,18 @@ function reasonMath(text) {
     const number = '(-?\\d{1,12}(?:[.,]\\d{1,6})?)';
     const n = v => Number(v.replace(',','.'));
     const fmt = v => Number(v.toPrecision(12)).toString();
-    let m = q.match(new RegExp('^(?:calcula |cuanto es |cuanto da |cual es )?(?:el )?'+number+'\\s*(?:%|por ciento) de '+number+'
-    const raw = text.toLowerCase().replace(/^[¿\s]*(?:calcula|cu[aá]nto (?:es|da)|resuelve)\s*/u, '')
-        .replace(/[=?\s]+$/, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.').trim();
-    if (raw.length > 120 || !/^[\d.+*/()\s-]+$/.test(raw) || !/\d/.test(raw) || !/[+*/-]/.test(raw)) return null;
-    const tokens = raw.match(/\d+(?:\.\d+)?|\.\d+|[^\s]/g);
-    let i = 0;
-    function factor() {
-        const token = tokens[i++];
-        if (token === '-') return -factor();
-        if (token === '+') return factor();
-        if (token === '(') {
-            const n = sum();
-            if (tokens[i++] !== ')') throw Error();
-            return n;
-        }
-        if (!Number.isFinite(Number(token))) throw Error();
-        return Number(token);
-    }
-    function product() {
-        let n = factor();
-        while (['*', '/'].includes(tokens[i])) {
-            const op = tokens[i++], rhs = factor();
-            n = op === '*' ? n * rhs : n / rhs;
-            if (!Number.isFinite(n)) throw Error();
-        }
-        return n;
-    }
-    function sum() {
-        let n = product();
-        while (['+', '-'].includes(tokens[i])) n += (tokens[i++] === '+' ? 1 : -1) * product();
-        return n;
-    }
-    try {
-        const n = sum();
-        if (i < tokens.length || !Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER) throw Error();
-        return '`' + raw + '` = **' + Number(n.toPrecision(14)) + '**';
-    } catch { return 'Revisa los paréntesis, el tamaño de los números y las divisiones por cero.'; }
-}
-
-module.exports = { localLookup, wikipedia, calculate, similar, findLesson, suggestions, excerpts };
-));
+    let m = q.match(new RegExp('^(?:calcula |cuanto es |cuanto da |cual es )?(?:el )?'+number+'\\s*(?:%|por ciento) de '+number+'$'));
     if (m) {
         const a=n(m[1]), b=n(m[2]);
         return '**Resultado: '+fmt(a*b/100)+'**\nMultiplica '+fmt(b)+' por '+fmt(a)+' y divide entre 100.';
     }
-    m=q.match(new RegExp('^(?:si )?'+number+' (?:unidades|productos|articulos) cuestan '+number+'[,]? (?:cuanto cuestan|cuanto costarian) '+number+'(?: unidades| productos| articulos)?
-    const raw = text.toLowerCase().replace(/^[¿\s]*(?:calcula|cu[aá]nto (?:es|da)|resuelve)\s*/u, '')
-        .replace(/[=?\s]+$/, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.').trim();
-    if (raw.length > 120 || !/^[\d.+*/()\s-]+$/.test(raw) || !/\d/.test(raw) || !/[+*/-]/.test(raw)) return null;
-    const tokens = raw.match(/\d+(?:\.\d+)?|\.\d+|[^\s]/g);
-    let i = 0;
-    function factor() {
-        const token = tokens[i++];
-        if (token === '-') return -factor();
-        if (token === '+') return factor();
-        if (token === '(') {
-            const n = sum();
-            if (tokens[i++] !== ')') throw Error();
-            return n;
-        }
-        if (!Number.isFinite(Number(token))) throw Error();
-        return Number(token);
-    }
-    function product() {
-        let n = factor();
-        while (['*', '/'].includes(tokens[i])) {
-            const op = tokens[i++], rhs = factor();
-            n = op === '*' ? n * rhs : n / rhs;
-            if (!Number.isFinite(n)) throw Error();
-        }
-        return n;
-    }
-    function sum() {
-        let n = product();
-        while (['+', '-'].includes(tokens[i])) n += (tokens[i++] === '+' ? 1 : -1) * product();
-        return n;
-    }
-    try {
-        const n = sum();
-        if (i < tokens.length || !Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER) throw Error();
-        return '`' + raw + '` = **' + Number(n.toPrecision(14)) + '**';
-    } catch { return 'Revisa los paréntesis, el tamaño de los números y las divisiones por cero.'; }
-}
-
-module.exports = { localLookup, wikipedia, calculate, similar, findLesson, suggestions, excerpts };
-));
+    m=q.match(new RegExp('^(?:si )?'+number+' (?:unidades|productos|articulos) cuestan '+number+'[,]? (?:cuanto cuestan|cuanto costarian) '+number+'(?: unidades| productos| articulos)?$'));
     if(m) {
         const a=n(m[1]), b=n(m[2]), c=n(m[3]);
         if(a<=0 || b<0 || c<0) return 'Necesito cantidades válidas y una cantidad inicial mayor que cero.';
         return '**Resultado: '+fmt(b/a*c)+'**\n1. Precio unitario: '+fmt(b)+' / '+fmt(a)+' = '+fmt(b/a)+'.\n2. Multiplica por '+fmt(c)+'.\nSupongo que el precio unitario no cambia.';
     }
-    m=q.match(new RegExp('^(?:cuanto es |calcula )?'+number+' (?:mas|menos|por|dividido entre|dividido por) '+number+'
-    const raw = text.toLowerCase().replace(/^[¿\s]*(?:calcula|cu[aá]nto (?:es|da)|resuelve)\s*/u, '')
-        .replace(/[=?\s]+$/, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.').trim();
-    if (raw.length > 120 || !/^[\d.+*/()\s-]+$/.test(raw) || !/\d/.test(raw) || !/[+*/-]/.test(raw)) return null;
-    const tokens = raw.match(/\d+(?:\.\d+)?|\.\d+|[^\s]/g);
-    let i = 0;
-    function factor() {
-        const token = tokens[i++];
-        if (token === '-') return -factor();
-        if (token === '+') return factor();
-        if (token === '(') {
-            const n = sum();
-            if (tokens[i++] !== ')') throw Error();
-            return n;
-        }
-        if (!Number.isFinite(Number(token))) throw Error();
-        return Number(token);
-    }
-    function product() {
-        let n = factor();
-        while (['*', '/'].includes(tokens[i])) {
-            const op = tokens[i++], rhs = factor();
-            n = op === '*' ? n * rhs : n / rhs;
-            if (!Number.isFinite(n)) throw Error();
-        }
-        return n;
-    }
-    function sum() {
-        let n = product();
-        while (['+', '-'].includes(tokens[i])) n += (tokens[i++] === '+' ? 1 : -1) * product();
-        return n;
-    }
-    try {
-        const n = sum();
-        if (i < tokens.length || !Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER) throw Error();
-        return '`' + raw + '` = **' + Number(n.toPrecision(14)) + '**';
-    } catch { return 'Revisa los paréntesis, el tamaño de los números y las divisiones por cero.'; }
-}
-
-module.exports = { localLookup, wikipedia, calculate, similar, findLesson, suggestions, excerpts };
-));
+    m=q.match(new RegExp('^(?:cuanto es |calcula )?'+number+' (?:mas|menos|por|dividido entre|dividido por) '+number+'$'));
     if(m) {
         const a=n(m[1]), b=n(m[2]), op=q.match(/ (mas|menos|por|dividido entre|dividido por) /)[1];
         if(op.startsWith('dividido') && b===0) return 'No se puede dividir entre cero.';
