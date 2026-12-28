@@ -138,6 +138,27 @@ async function slash(i) {
 
 async function button(i) {
     const [, owner, visibility, mode, tag, op] = i.customId.split(':');
+    if (op === 'listen') {
+        if (visibility === 'p' && owner !== i.user.id) return i.reply({content:'Esta respuesta es privada.',flags:64});
+        if (i.message.author?.id !== i.client.user.id) return i.reply({content:'Mensaje no válido.',flags:64});
+        await i.deferReply({flags:64});
+        try {
+            const v2Text = i.message.components?.[0]?.components?.filter(c => c.type === 10)?.[1]?.content;
+            let content = v2Text || i.message.content.split('\n-# Soledad ❣ · ')[0];
+            const file = i.message.attachments?.find(a=>a.name==='Soledad.md');
+            if (file) {
+                if (file.size > 24000) throw new InputError('La respuesta es demasiado extensa para una lectura.');
+                const url = new URL(file.url);
+                if (url.origin !== 'https://cdn.discordapp.com' || !url.pathname.startsWith('/attachments/')) throw new InputError('Archivo no válido.');
+                const res = await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+                if (!res.ok) throw new InputError('No pude recuperar la respuesta completa.');
+                const chunks=[]; let bytes=0;
+                for await (const chunk of res.body) { bytes+=chunk.length; if(bytes>24000) throw new InputError('Archivo demasiado grande.'); chunks.push(chunk); }
+                content=Buffer.concat(chunks).toString('utf8');
+            }
+            return await i.editReply(await require('../nexus/voice').readAloud(i,content));
+        } catch(err) { return i.editReply(failure(err)); }
+    }
     if (owner !== i.user.id) return i.reply({ content: 'Solo quien inició la conversación puede usar estos botones.', flags: 64 });
     const ctx = context(i, mode, visibility === 'p');
     const current = engine.current(ctx);
@@ -153,15 +174,6 @@ async function button(i) {
         return i.showModal(new ModalBuilder().setTitle('Guardar corrección privada')
             .setCustomId(['nxfix',owner,visibility,mode,tag].join(':'))
             .addComponents(new ActionRowBuilder().addComponents(prompt),new ActionRowBuilder().addComponents(answer)));
-    }
-    if (op === 'listen') {
-        await i.deferReply({ flags:64 });
-        try {
-            const v2Text = i.message.components?.[0]?.components?.filter(c => c.type === 10)?.[1]?.content;
-            const content = v2Text || current.last || i.message.content.split('\n-# Soledad ❣ · ')[0];
-            const audio = await require('../nexus/voice').readAloud(i, content);
-            return await i.editReply(audio);
-        } catch (err) { return i.editReply(failure(err)); }
     }
     if (['useful','breve','amplia'].includes(op)) {
         if (current.rated) return i.reply({content:'Ya valoraste esta respuesta.',flags:64});
