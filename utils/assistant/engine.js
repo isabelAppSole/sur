@@ -191,8 +191,15 @@ function createEngine({ memory = store, ai = provider, wiki = wikipedia, now = D
             const contextual = followup && !!session.localTopic;
             const unsupported = contextual && /^(?:y )?(?:por que|porque|para que sirve(?: eso)?|quien (?:creo|invento|descubrio) eso)$/.test(k);
             if (unsupported && (localOnly || !ai.enabled()) && !neural.enabled()) return {text:'Seguimos hablando de **'+topic.replace(/[*_<>@]/g,'')+'**. No tengo una explicación específica verificada para esa pregunta. ¿Qué aspecto concreto quieres investigar?',kind:'local'};
-            const lookup = contextual && !wantsExample ? topic + (wantsBrief ? ' en pocas palabras' : ' a fondo') : topic;
-            const local = unsupported || (!contextual && casual?.chat.step === 'topic') ? null : await localLookup(lookup,contextual && wantsExample);
+            let lookup = contextual && !wantsExample ? topic + (wantsBrief ? ' en pocas palabras' : ' a fondo') : topic;
+            // La petición explícita prevalece sobre las preferencias guardadas.
+            const explicitStyle = /\b(?:brevemente|resumen|en pocas palabras|resumido|resumelo|detalladamente|a fondo|mas detalle|mas detalles|explicacion completa|profundiza|ejemplos?|para principiantes|desde cero|de forma sencilla|como principiante|en palabras simples|nivel avanzado|nivel tecnico|en profundidad|nivel universitario)\b/.test(k);
+            if (!contextual && !explicitStyle && lookup.length <= 140) {
+                if (style.length === 'breve') lookup += ' en pocas palabras';
+                else if (style.length === 'amplia') lookup += ' a fondo';
+                else if (style.tone === 'tutora') lookup += ' con ejemplo';
+            }
+            const local = unsupported || (!contextual && casual?.chat.step === 'topic') ? null : await localLookup(lookup,contextual && wantsExample) || (lookup !== topic && !contextual ? await localLookup(topic) : null);
             if (local) {
                 if (!contextual) session.localTopic = topic.slice(0,140);
                 if (neural.enabled() && (localOnly || !ai.enabled())) {
