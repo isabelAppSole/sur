@@ -33,20 +33,14 @@ function findLesson(question, lessons) {
     const variants = lessons.filter(l => lessonKey(l.key) === canonical);
     if (variants.length === 1) return variants[0];
     if (variants.length > 1) return null;
-    const wanted = terms(canonical);
-    if (!wanted.size || wanted.size > 16) return null;
+    const wanted = canonical.split(/\s+/);
+    if (!wanted.length || wanted.length > 16) return null;
     const candidates = lessons.filter(l => {
-        const known = terms(lessonKey(l.key));
-        if (known.size !== wanted.size) return false;
+        const known = lessonKey(l.key).split(/\s+/);
+        if (known.length !== wanted.length) return false;
         let corrections = 0;
-        for (const word of wanted) {
-            if (known.delete(word)) continue;
-            if (++corrections > 1) return false;
-            const match = [...known].find(t => similar(word, t));
-            if (!match) return false;
-            known.delete(match);
-        }
-        return true;
+        return wanted.every((word,i) => word === known[i] ||
+            (++corrections <= 1 && similar(word,known[i])));
     });
     return candidates.length === 1 ? candidates[0] : null;
 }
@@ -121,7 +115,9 @@ async function readLibrary() {
     const rows = [...base, ...require('./topics')];
     if (process.env.IA_LIBRARY_PATH) {
         const { open } = require('node:fs/promises');
-        const file = await open(process.env.IA_LIBRARY_PATH, 'r');
+        let file;
+        try {
+        file = await open(process.env.IA_LIBRARY_PATH, 'r');
         try {
             for await (const line of file.readLines()) {
                 if (rows.length >= 2000) break;
@@ -133,6 +129,7 @@ async function readLibrary() {
                     source: typeof item.source === 'string' && /^https:\/\/[^\s<>]{1,300}$/.test(item.source) ? item.source : null });
             }
         } finally { await file.close(); }
+        } catch { console.warn('IA · Biblioteca adicional no disponible; se conservan los temas integrados.'); }
     }
     return rows;
 }
