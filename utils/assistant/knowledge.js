@@ -14,14 +14,29 @@ function similar(a, b) {
         (a[pos] === b[pos + 1] && b[pos] === a[pos + 1] && a.slice(pos + 2) === b.slice(pos + 2));
 }
 
+// Canonicaliza únicamente envoltorios conversacionales; conserva negaciones y números.
+function lessonKey(text) {
+    return norm(text)
+        .replace(/^(?:(?:sole|soledad|oye|hola|porfa|plis)\s+)*/,'')
+        .replace(/\b(?:q|ke|k)\b/g,'que')
+        .replace(/^(?:puedes |podrias )?(?:decirme |dime |explicame |cuentame )/,'')
+        .replace(/\s+(?:por favor|porfa|plis|please)$/,'')
+        .trim();
+}
+
 function findLesson(question, lessons) {
     const key = norm(question);
     const exact = lessons.find(l => key === l.key);
     if (exact) return exact;
-    const wanted = terms(key);
+    const canonical = lessonKey(question);
+    if (!canonical) return null;
+    const variants = lessons.filter(l => lessonKey(l.key) === canonical);
+    if (variants.length === 1) return variants[0];
+    if (variants.length > 1) return null;
+    const wanted = terms(canonical);
     if (!wanted.size || wanted.size > 16) return null;
     const candidates = lessons.filter(l => {
-        const known = terms(l.key);
+        const known = terms(lessonKey(l.key));
         if (known.size !== wanted.size) return false;
         let corrections = 0;
         for (const word of wanted) {
@@ -37,10 +52,10 @@ function findLesson(question, lessons) {
 }
 
 function suggestions(question, lessons) {
-    const query = terms(question);
+    const query = terms(lessonKey(question));
     if (!query.size || query.size > 12) return [];
     return lessons.map(item => {
-        const keys = terms(item.key);
+        const keys = terms(lessonKey(item.key));
         const overlap = [...query].filter(word => keys.has(word)).length;
         return { item, score: 2 * overlap / (keys.size + query.size) };
     }).filter(r => r.score >= 0.62)
