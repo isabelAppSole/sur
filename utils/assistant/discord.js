@@ -216,7 +216,8 @@ function route(message, config, continuation = false, identifying = false) {
     const replyToBot = message.mentions.repliedUser?.id === message.client.user.id;
     if (!direct && !active && !(continuation && replyToBot && message.reference?.messageId)) return null;
     const memberQuestion = /^(?:(?:oye|hey|hola|sole|soledad)[ ,]+)*(?:¿?(?:qui[eé]n|qn|qien|kien|kn) (?:es|ez)|conoces a|qu[eé] sabes de)\s+<@!?\d{17,20}>/iu.test(question);
-    if (!direct && !replyToBot && !memberQuestion && !(identifying && /^(?:(?:.{1,40} )?es )?<@!?\d{17,20}>/i.test(question)) && message.mentions.users.size && !/^(?:dame|abraza|abrazo|hug|avatar|muestra|dale)/i.test(question)) return null;
+    const memberAction = /^(?:(?:sole|soledad|nexus|ia|ai|oye|porfa|por favor|puedes|podrias|podrías|quiero que)[,: ]+)*(?:banea|banear|bannea|vanea|expulsa|expulsar|espulsa|silencia|silenciar|silensia|mutea|mutear|desmutea|desmutear|desbanea|asigna|quita|retira|ponle|consulta|muestra)\s+/iu.test(question);
+    if (!direct && !replyToBot && !memberQuestion && !memberAction && !(identifying && /^(?:(?:.{1,40} )?es )?<@!?\d{17,20}>/i.test(question)) && message.mentions.users.size && !/^(?:dame|abraza|abrazo|hug|avatar|muestra|dale)/i.test(question)) return null;
     if (!direct && message.reference?.messageId && !replyToBot) return null;
     const text = question.replace(/^(?:ia|ai)\s+/i, '').trim();
     if (!text || (!direct && /^[!.$#?]/.test(text))) return null;
