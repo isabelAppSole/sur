@@ -124,7 +124,7 @@ async function readLibrary() {
 
 async function localLookup(question, expand = false) {
     if (question.length > 180) return null;
-    const target = terms(norm(question).replace(/^(?:oye |porfa |plis )*(?:q|ke|k|que) (?:es|ez|son) /,'').replace(/ (?:plis|porfa)$/,''));
+    const target = terms(norm(question).replace(/\b(?:q|ke|k)\b/g,'que').replace(/\b(?:sole|soledad|plis|porfa|oye|podrias|explicame|explica|hablame|cuentame|fue|era|decia|pensaba|definicion|concepto|brevemente|detalladamente)\b/g,' ').replace(/^(?:oye |porfa |plis )*(?:q|ke|k|que) (?:es|ez|son) /,'').replace(/ (?:plis|porfa)$/,''));
     if (!target.size || target.size > 10) return null;
     library ??= readLibrary().catch(() => { console.warn('IA · No se pudo abrir la biblioteca adicional.'); return base; })
         .then(rows => rows.map(row => ({ ...row, words: terms(row.title) })));
@@ -149,7 +149,15 @@ async function localLookup(question, expand = false) {
         if (value > score) { score = value; best = row; tied = false; }
         else if (value === score) tied = true;
     }
-    if (!best || tied || score < 0.32) return null;
+    if (!best || tied || score < 0.32) {
+        // Una palabra distintiva puede identificar un tema con varios alias.
+        if (corrected.size === 1) {
+            const word = [...corrected][0];
+            const matches = rows.filter(row => row.words.has(word));
+            if (matches.length === 1 && word.length >= 4) best = matches[0];
+            else return null;
+        } else return null;
+    }
     if (expand && best.example) return '**' + best.title + ' · Ejemplo**\n' + best.example;
     return '**' + best.title + '**\n' + best.text + (best.source ? '\n<' + best.source + '>' : '');
 }
