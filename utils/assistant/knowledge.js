@@ -122,7 +122,31 @@ async function readLibrary() {
     return rows;
 }
 
-async function localLookup(question, expand = false) {
+const comparisons = [
+    [['python','javascript'],'Ambos son lenguajes de propósito general con tipado dinámico.','Python utiliza indentación para delimitar bloques; JavaScript utiliza llaves y es el lenguaje nativo de scripting de los navegadores.','Para interfaces web, JavaScript es una opción directa; Python es habitual en automatización y análisis de datos.'],
+    [['platon','aristoteles'],'Ambos investigan el conocimiento, la realidad y la vida buena.','Platón distingue las formas inteligibles de las cosas sensibles; Aristóteles explica las sustancias sensibles mediante materia y forma.','Sus diferencias afectan cómo explican el conocimiento y el cambio.'],
+    [['ontologia','epistemologia'],'Ambas son áreas fundamentales de la filosofía.','La ontología pregunta qué existe; la epistemología pregunta cómo conocemos y justificamos nuestras creencias.','Una afirmación sobre la existencia puede examinarse desde ambas perspectivas.'],
+    [['html','css'],'Ambos se utilizan para construir páginas web.','HTML estructura el contenido; CSS controla su presentación.','Son complementarios, no sustitutos.'],
+    [['ram','almacenamiento'],'Ambos conservan datos utilizados por un equipo.','La RAM habitual es volátil y sirve al trabajo inmediato; el almacenamiento persistente conserva archivos al apagar el equipo.','Más almacenamiento no equivale a más RAM.'],
+    [['correlacion','causalidad'],'Ambas describen relaciones entre variables.','La correlación expresa asociación; la causalidad implica que una variable influye en otra.','Una asociación por sí sola no demuestra causalidad.']
+];
+async function compareLocal(question) {
+    const q = norm(question).replace(/^(?:(?:sole|soledad|oye|porfa|plis)\s+)*/,'').replace(/\s+(?:plis|porfa)$/,'');
+    const m = q.match(/^(?:cual es la |que |q )?(?:diferencias? entre|semejanzas? entre|compara|comparacion entre)\s+(.+?)\s+(?:y|con|vs)\s+(.+)$/) || q.match(/^(.+?)\s+(?:vs|versus)\s+(.+)$/);
+    if (!m) return null;
+    const names = m.slice(1).map(x=>x.replace(/^(?:el|la|los|las)\s+/,'').trim());
+    const pair = comparisons.find(([keys])=>keys.every(key=>names.includes(key)));
+    if (pair) return '**Comparación: '+names.join(' y ')+'**\n\n**Semejanzas:** '+pair[1]+'\n\n**Diferencias:** '+pair[2]+'\n\n**Conclusión:** '+pair[3];
+    const answers = await Promise.all(names.map(name=>localLookup(name,false,true)));
+    if (!answers.every(Boolean) || answers[0]===answers[1]) return null;
+    return '**Comparación de conceptos**\n\n'+answers.join('\n\n')+'\n\nEstas definiciones permiten contrastarlos. No tengo una comparación específica verificada entre ambos.';
+}
+
+async function localLookup(question, expand = false, skipComparison = false) {
+    if (!skipComparison && question.length <= 180) {
+        const comparison = await compareLocal(question);
+        if (comparison) return comparison;
+    }
     if (question.length > 180) return null;
     const intent = norm(question);
     const detailed = /\b(?:detalladamente|a fondo|mas detalle|explicacion completa|profundiza)\b/.test(intent);
