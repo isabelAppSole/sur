@@ -61,12 +61,33 @@ async function check(i, external) {
     cooldown.set(i.user.id,Date.now()+6000);
     setTimeout(()=>cooldown.delete(i.user.id),6000).unref();
 }
+let reading = false;
 async function readAloud(i, text) {
     await check(i,false);
     if (sensitive(text)) throw new InputError('Oculta los datos sensibles antes de pedir la lectura.');
-    const file = await synthesize(text,i.user.id);
-    return { content: speakable(text).length > 700 ? 'Lectura de los primeros 700 caracteres.' : 'Soledad · voz sintética de Astra Mini',
-        files:[{ attachment:file, name:'Soledad.wav' }] };
+    const phrase = speakable(text);
+    if (!phrase || phrase.length > 4200) throw new InputError('La lectura admite hasta 4200 caracteres de texto. Divide las respuestas más largas.');
+    if (reading) throw new InputError('Ya hay una lectura en proceso.');
+    reading = true;
+    try {
+        const parts = [];
+        let remaining = phrase, bytes = 0;
+        while (remaining) {
+            let end = Math.min(600,remaining.length);
+            if (end < remaining.length) {
+                const boundary = remaining.lastIndexOf(' ',end);
+                if (boundary > 0) end = boundary;
+            }
+            const part = remaining.slice(0,end).trim();
+            remaining = remaining.slice(end).trim();
+            const audio = await astra.render(part);
+            if (!astra.validAudio(audio)) throw new InputError('Audio incompatible.');
+            bytes += audio.length-44;
+            if (bytes > 7*1024*1024) throw new InputError('El audio supera el límite de tamaño. Divide la lectura.');
+            parts.push(audio.subarray(44));
+        }
+        return {content:'Soledad · lectura completa · voz sintética de Astra Mini',files:[{attachment:wav(Buffer.concat(parts),24000,1),name:'Soledad.wav'}]};
+    } finally { reading = false; }
 }
 
 // Discord no siempre proporciona la duración. Extraer solo el audio antes de enviarlo.
